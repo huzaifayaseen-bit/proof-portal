@@ -1,0 +1,132 @@
+"use client";
+import { Action, api } from "./client";
+import { useState } from "react";
+import Link from "next/link";
+const labels = {
+  register: "Create account",
+  login: "Sign in",
+  "forgot-password": "Send reset link",
+  "reset-password": "Set new password",
+  invite: "Accept invitation",
+};
+export function Auth({
+  mode,
+  token = "",
+  plan = "",
+  interval = "",
+}: {
+  mode: keyof typeof labels;
+  token?: string;
+  plan?: string;
+  interval?: string;
+}) {
+  const [sent, setSent] = useState(false);
+  const join =
+    token && mode !== "reset-password"
+      ? "?invite=" + encodeURIComponent(token)
+      : "";
+  return (
+    <main className="portal auth">
+      <Link href="/" className="brand">
+        Proof Portal
+      </Link>
+      <div className="sheet">
+        <h1>{labels[mode]}</h1>
+        {mode === "register" && plan && (
+          <p>
+            {plan} · {interval} after your trial
+          </p>
+        )}
+        {mode === "invite" && (
+          <p>Sign in with the invited email address first.</p>
+        )}
+        {sent ? (
+          <p role="status">
+            If you have an account, check your inbox for a reset link.
+          </p>
+        ) : (
+          <Action
+            label={labels[mode]}
+            submit={async (values) => {
+              if (mode === "invite") {
+                await api("invites/accept", { token });
+                location.assign("/dashboard");
+                return;
+              }
+              const response = await api<{ workspace?: unknown }>(
+                "auth/" + mode,
+                {
+                  ...values,
+                  ...(mode === "reset-password" ? { token } : {}),
+                  ...(mode === "register" && plan
+                    ? { selectedPlan: plan, interval }
+                    : {}),
+                },
+              );
+              if (mode === "forgot-password") {
+                setSent(true);
+                return;
+              }
+              location.assign(
+                mode === "reset-password"
+                  ? "/login"
+                  : token
+                    ? "/invite/" + encodeURIComponent(token)
+                    : response.workspace
+                      ? "/dashboard"
+                      : "/onboarding",
+              );
+            }}
+          >
+            {mode === "register" && (
+              <label>
+                Your name
+                <input
+                  name="name"
+                  autoComplete="name"
+                  maxLength={120}
+                  required
+                />
+              </label>
+            )}
+            {mode !== "reset-password" && mode !== "invite" && (
+              <label>
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                />
+              </label>
+            )}
+            {mode !== "forgot-password" && mode !== "invite" && (
+              <label>
+                Password · 8 characters minimum
+                <input
+                  name={mode === "reset-password" ? "newPassword" : "password"}
+                  type="password"
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={8}
+                  maxLength={256}
+                  required
+                />
+              </label>
+            )}
+          </Action>
+        )}
+        <div className="flex flex-wrap justify-between gap-4 mt-5">
+          {mode !== "login" && <Link href={"/login" + join}>Sign in</Link>}
+          {mode === "login" && (
+            <Link href="/forgot-password">Forgot password?</Link>
+          )}
+          {(mode === "login" || mode === "invite") && (
+            <Link href={"/register" + join}>Create account</Link>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

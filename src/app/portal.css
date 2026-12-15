@@ -1,0 +1,173 @@
+.portal {
+  width: min(1160px, 94%);
+  margin: 0 auto;
+  padding: 28px 0 64px;
+  overflow-wrap: anywhere;
+}
+.portal.auth {
+  max-width: 460px;
+  padding-top: 9vh;
+}
+.portal .brand {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+.portal h1 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  margin: 20px 0;
+}
+.portal h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+}
+.portal p,
+.portal small {
+  color: var(--color-muted);
+  line-height: 1.55;
+}
+.portal a,
+.portal button:not(.btn) {
+  color: var(--color-action);
+  font-weight: 600;
+}
+.portal a:hover {
+  text-decoration: underline;
+}
+.portal .bar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+.portal .sheet {
+  background: white;
+  border: 1px solid var(--color-line);
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 16px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.portal .fields {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.portal label {
+  font-size: 14px;
+  font-weight: 600;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.portal :is(input:not([type="range"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #bbc8dc;
+  border-radius: 9px;
+  font: 400 16px/1.4 Arial;
+}
+.portal [role="alert"] {
+  color: #a11d32;
+}
+.portal summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-action);
+}
+.portal .row {
+  padding: 16px 0;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.portal .row > :first-child {
+  flex: 1;
+  min-width: 135px;
+}
+.portal .row form {
+  margin: 0;
+}
+.portal .row select,
+.portal .bar select {
+  width: auto;
+  max-width: 100%;
+}
+.portal .selected {
+  background: var(--color-paper);
+  box-shadow: inset 3px 0 var(--color-action);
+}
+.portal button {
+  min-height: 40px;
+}
+.portal video {
+  max-width: 100%;
+  max-height: 65vh;
+}
+.portal .studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 315px;
+  gap: 20px;
+}
+@media (max-width: 800px) {
+  .portal .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .portal .bar {
+    gap: 10px;
+  }
+}
+
+.portal .proof-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 3px 8px #0005;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  background: var(--color-action);
+  color: white !important;
+  font-weight: 700;
+}
+.portal .proof-pin[aria-pressed="true"] {
+  outline: 6px solid #ffffff88;
+  z-index: 2;
+}
+.portal .thread {
+  padding: 14px;
+  border-top: 1px solid var(--color-line);
+}
+.portal .thread summary {
+  padding: 8px 0;
+}
+.portal .proof-pin {
+  touch-action: manipulation;
+}
+.portal input[hidden] {
+  display: none !important;
+}
+.portal #proof {
+  min-width: 0;
+}
+@media (min-width: 801px) {
+  .portal aside {
+    max-height: 72vh;
+    overflow: auto;
+  }
+}
