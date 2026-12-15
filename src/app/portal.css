@@ -171,3 +171,26 @@
     overflow: auto;
   }
 }
+
+.portal .rounds {
+  background: #edf5f1;
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+.portal .rounds > .fields {
+  margin: 0;
+}
+.portal dialog {
+  margin: auto;
+  padding: 24px;
+  border-radius: 18px;
+  width: min(420px, 92vw);
+  color: inherit;
+  background: white;
+}
+.portal dialog::backdrop {
+  background: rgb(12 24 32 / 52%);
+}
+.portal dialog > button {
+  margin-top: 16px;
+}

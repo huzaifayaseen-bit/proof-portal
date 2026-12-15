@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 type Scope = { workspaceId: string; projectId: string };
 type Events = {
+  "project.updated": Record<never, never>;
   "annotation.created": { assetVersionId: string; annotation: object };
   "annotation.replied": { annotationId: string; reply: object };
   "annotation.updated": { annotationId: string; status: "open" | "resolved" };

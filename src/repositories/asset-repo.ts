@@ -1,3 +1,8 @@
+import { subscription, usage, lockWrite } from "./subscription-repo";
+import {
+  assertWithinStorageQuota,
+  assertWorkspaceWriteActive,
+} from "@/domain/billing/entitlements";
 import { and, eq, asc } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { S3Client } from "@aws-sdk/client-s3";
@@ -19,7 +24,7 @@ import { AppError, Conflict } from "@/domain/errors";
 import { validateFile, upload } from "@/domain/validation/asset";
 import type { z } from "zod";
 
-function storage() {
+export function storage() {
   const env = parseEnv();
   return env.STORAGE_PROVIDER === "local"
     ? localStorage()
@@ -66,6 +71,7 @@ export async function listAssets(s: Scope) {
   return list.map((a) => ({
     id: a.id,
     title: a.title,
+    approvedVersionId: a.approvedVersionId,
     mediaType: a.mediaType,
     latestVersionNumber: a.latestVersionNumber,
     versions: history
@@ -84,13 +90,22 @@ export async function publish(
   const { file, assetId } = input;
   const mime = validateFile(file),
     mediaType = mime.startsWith("video/") ? "video" : "image";
+  const billing = await subscription(workspaceId);
+  assertWorkspaceWriteActive(billing);
+  assertWithinStorageQuota(
+    billing.planTier,
+    (await usage(db, workspaceId)).storageBytes,
+    file.size,
+  );
+  const workspace = found(
+    (
+      await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
+    )[0],
+  );
   const label =
-    project.watermarkText ??
-    found(
-      (
-        await db.select().from(workspaces).where(eq(workspaces.id, workspaceId))
-      )[0],
-    ).defaultWatermarkText;
+    billing.planTier === "studio"
+      ? (project.watermarkText ?? workspace.defaultWatermarkText)
+      : workspace.name.slice(0, 60);
   const source = Buffer.from(await file.arrayBuffer());
   const preview = await processMedia(source, mime, label);
   const id = randomUUID(),
@@ -113,6 +128,12 @@ export async function publish(
     await store.put(proof, preview.bytes, preview.mime);
     written.push(proof);
     return await db.transaction(async (tx) => {
+      const tier = await lockWrite(tx, workspaceId, label);
+      assertWithinStorageQuota(
+        tier,
+        (await usage(tx, workspaceId)).storageBytes,
+        file.size,
+      );
       const row = found(
         (
           await tx.select().from(projects).where(projectWhere(s)).for("update")
@@ -191,7 +212,13 @@ export async function publish(
       );
       await tx
         .update(projects)
-        .set({ status: "in_review", updatedAt: new Date() })
+        .set({
+          status:
+            row.revisionsUsed >= row.revisionLimit
+              ? "revision_limit_reached"
+              : "in_review",
+          updatedAt: new Date(),
+        })
         .where(projectWhere(s));
       return {
         id: result.id,

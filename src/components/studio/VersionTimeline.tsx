@@ -8,6 +8,7 @@ export type Version = {
 export type Asset = {
   id: string;
   title: string;
+  approvedVersionId: string | null;
   mediaType: "image" | "video";
   versions: Version[];
 };

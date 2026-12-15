@@ -1,4 +1,9 @@
-import { and, eq, gt, isNull, ne, sum } from "drizzle-orm";
+import { lockWrite, usage } from "./subscription-repo";
+import {
+  assertCanInviteSeat,
+  assertWatermark,
+} from "@/domain/billing/entitlements";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { database } from "@/db/runtime";
@@ -10,7 +15,6 @@ import {
   workspaces,
   projects,
   subscriptions,
-  assetVersions,
 } from "@/db/schema";
 import type { Session, Studio } from "@/domain/auth/session";
 import type {
@@ -23,7 +27,7 @@ import { requireWorkspaceRole } from "@/domain/rbac/permissions";
 import { parseEnv } from "@/lib/env";
 import { found } from "@/lib/route";
 import { Conflict, Unauthorized, AppError } from "@/domain/errors";
-import { deliver } from "./auth-repo";
+import { notifyInvite } from "@/domain/notifications/notification-service";
 export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
   return (await database()).transaction(async (tx) => {
     const [locked] = await tx
@@ -32,6 +36,7 @@ export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
       .where(eq(authSessions.id, s.sessionId))
       .for("update");
     if (!locked || locked.activeWorkspaceId) throw new Conflict();
+    assertWatermark("trial", v.studioName, v.defaultWatermarkText);
     const workspace = found(
       (
         await tx
@@ -50,14 +55,12 @@ export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
     await tx
       .insert(members)
       .values({ workspaceId, userId: s.user.id, role: "owner" });
-    await tx
-      .insert(subscriptions)
-      .values({
-        workspaceId,
-        planTier: "trial",
-        status: "trialing",
-        currentPeriodEnd: new Date(Date.now() + 14 * 86400000),
-      });
+    await tx.insert(subscriptions).values({
+      workspaceId,
+      planTier: "trial",
+      status: "trialing",
+      currentPeriodEnd: new Date(Date.now() + 14 * 86400000),
+    });
     await tx
       .update(authSessions)
       .set({ activeWorkspaceId: workspaceId })
@@ -118,31 +121,27 @@ export async function workspace(s: Studio) {
         .where(eq(workspaces.id, wid))
     )[0],
   );
-  const seats = await db.$count(members, eq(members.workspaceId, wid));
-  const total = await db.$count(projects, eq(projects.workspaceId, wid));
-  const [storage] = await db
-    .select({ bytes: sum(assetVersions.originalSizeBytes) })
-    .from(assetVersions)
-    .where(eq(assetVersions.workspaceId, wid));
-  return {
-    ...row,
-    role: s.role,
-    usage: { seats, projects: total, storageBytes: storage?.bytes ?? "0" },
-  };
+  return { ...row, role: s.role, usage: await usage(db, wid) };
 }
 export async function editWorkspace(s: Studio, v: z.infer<typeof profile>) {
   requireWorkspaceRole(s.role, "editWorkspace");
-  return found(
-    (
-      await (
-        await database()
-      )
-        .update(workspaces)
-        .set({ ...v, updatedAt: new Date() })
-        .where(eq(workspaces.id, s.workspaceId))
-        .returning()
-    )[0],
-  );
+  return (await database()).transaction(async (tx) => {
+    const tier = await lockWrite(
+      tx,
+      s.workspaceId,
+      v.name ? undefined : v.defaultWatermarkText,
+    );
+    if (v.name) assertWatermark(tier, v.name, v.defaultWatermarkText);
+    return found(
+      (
+        await tx
+          .update(workspaces)
+          .set({ ...v, updatedAt: new Date() })
+          .where(eq(workspaces.id, s.workspaceId))
+          .returning()
+      )[0],
+    );
+  });
 }
 export async function team(s: Studio) {
   const db = await database();
@@ -204,9 +203,10 @@ export async function sendInvite(s: Studio, v: z.infer<typeof invite>) {
     env.TOKEN_SIGNING_SECRET,
   );
   const expiresAt = new Date(exp * 1000);
-  await db
-    .insert(invites)
-    .values({
+  await db.transaction(async (tx) => {
+    const tier = await lockWrite(tx, s.workspaceId);
+    assertCanInviteSeat(tier, (await usage(tx, s.workspaceId)).seats);
+    await tx.insert(invites).values({
       ...v,
       id,
       workspaceId: s.workspaceId,
@@ -214,28 +214,21 @@ export async function sendInvite(s: Studio, v: z.infer<typeof invite>) {
       invitedByUserId: s.userId,
       expiresAt,
     });
-  try {
-    await deliver(
-      v.email,
-      "Join the team on Proof Portal",
-      new URL("/invite/" + token, env.APP_URL).href,
-    );
-  } catch {
-    await db
-      .delete(invites)
-      .where(and(eq(invites.workspaceId, s.workspaceId), eq(invites.id, id)));
-    throw new AppError(
-      409,
-      "DELIVERY_FAILED",
-      "Invitation could not be delivered. Try again.",
-    );
-  }
+  });
+  notifyInvite(
+    s.workspaceId,
+    v.email,
+    v.role,
+    s.user.name,
+    new URL("/invite/" + token, env.APP_URL).href,
+  );
   return { id, ...v, expiresAt };
 }
 export async function accept(s: Session, token: string) {
   const claim = verifyToken(token, "invite", parseEnv().TOKEN_SIGNING_SECRET);
   if (claim?.kind !== "invite") throw new Unauthorized();
   return (await database()).transaction(async (tx) => {
+    const tier = await lockWrite(tx, claim.workspaceId);
     const [row] = await tx
       .update(invites)
       .set({ acceptedAt: new Date() })
@@ -256,6 +249,7 @@ export async function accept(s: Session, token: string) {
         "INVALID_INVITE",
         "Sign in with the invited email or request a new invitation.",
       );
+    assertCanInviteSeat(tier, (await usage(tx, claim.workspaceId)).seats);
     await tx
       .insert(members)
       .values({

@@ -39,6 +39,14 @@ const times = { iat: z.int().nonnegative(), exp: z.int().positive() };
 const schema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...times,
+    kind: z.literal("download"),
+    versionId: z.uuid(),
+    workspaceId: z.uuid(),
+    projectId: z.uuid(),
+    linkId: z.uuid(),
+  }),
+  z.strictObject({
+    ...times,
     kind: z.literal("review"),
     linkId: z.uuid(),
     projectId: z.uuid(),

@@ -1,4 +1,5 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { lockWrite } from "./subscription-repo";
+import { and, eq, gt, isNull, desc } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { database } from "@/db/runtime";
@@ -54,15 +55,16 @@ export async function issue(s: Scope, userId: string, v: z.infer<typeof link>) {
     tokenPreview: token.slice(-6),
     expiresAt: new Date(exp * 1000),
   };
-  await db
-    .insert(links)
-    .values({
+  await db.transaction(async (tx) => {
+    await lockWrite(tx, s.workspaceId);
+    await tx.insert(links).values({
       ...info,
       workspaceId: s.workspaceId,
       projectId: s.projectId,
       tokenHash: hashToken(token),
       createdByUserId: userId,
     });
+  });
   return { ...info, token, url: new URL("/review/" + token, env.APP_URL).href };
 }
 export async function updateLink(
@@ -109,4 +111,36 @@ export async function liveLink(id: string, projectId: string, token: string) {
       )
       .returning()
   )[0];
+}
+
+// Only reuse an existing live link. Never bypass a revocation by issuing a replacement.
+export async function emailReviewUrl(s: Scope) {
+  const [row] = await (
+    await database()
+  )
+    .select()
+    .from(links)
+    .where(
+      and(scope(s), isNull(links.revokedAt), gt(links.expiresAt, new Date())),
+    )
+    .orderBy(desc(links.createdAt))
+    .limit(1);
+  if (!row) return null;
+  const env = parseEnv();
+  // issue() uses whole-day lifetimes and stores only a hash of the signed token.
+  const exp = row.expiresAt.getTime() / 1000;
+  const days = Math.round((exp - row.createdAt.getTime() / 1000) / 86400);
+  const token = signToken(
+    {
+      kind: "review",
+      linkId: row.id,
+      projectId: s.projectId,
+      iat: exp - days * 86400,
+      exp,
+    },
+    env.TOKEN_SIGNING_SECRET,
+  );
+  return hashToken(token) === row.tokenHash
+    ? new URL("/review/" + token, env.APP_URL).href
+    : null;
 }

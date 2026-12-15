@@ -1,9 +1,20 @@
+import { subscriptions } from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { database, disconnect } from "@/db/runtime";
 import { POST as register } from "@/app/api/auth/register/route";
 import { POST as onboard } from "@/app/api/onboarding/route";
-import { afterAll, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
+// Route tests have no Next request context. Run post-response work explicitly.
+const pending = vi.hoisted(() => [] as (() => Promise<void>)[]);
+vi.mock("next/server", () => ({
+  after: (task: () => Promise<void>) => pending.push(task),
+}));
+export async function flushMail() {
+  for (const task of pending.splice(0)) await task();
+}
+afterEach(flushMail);
 export async function setup() {
   vi.stubEnv("DATABASE_URL", "pglite://memory://");
   vi.stubEnv("TOKEN_SIGNING_SECRET", "ab".repeat(32));
@@ -65,4 +76,13 @@ export async function studio(name: string) {
     projectId: String(data.project.id),
     workspaceId: String(data.workspace.id),
   };
+}
+
+export async function useStudioPlan(id: string) {
+  await (
+    await database()
+  )
+    .update(subscriptions)
+    .set({ planTier: "studio", status: "active", billingInterval: "monthly" })
+    .where(eq(subscriptions.workspaceId, id));
 }

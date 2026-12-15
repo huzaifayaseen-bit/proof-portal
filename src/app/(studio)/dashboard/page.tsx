@@ -1,4 +1,5 @@
 "use client";
+import { Loading } from "@/components/ui/Loading";
 import { Action, api, useData } from "@/components/studio/client";
 import { useState } from "react";
 import Link from "next/link";
@@ -63,6 +64,7 @@ export default function Dashboard() {
             </label>
           </div>
           {error && <p role="alert">{error}</p>}
+          {!data && !error && <Loading label="Loading projects" />}
           {rows?.length === 0 && (
             <p>
               {data?.length

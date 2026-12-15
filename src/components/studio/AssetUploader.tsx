@@ -1,6 +1,7 @@
 "use client";
+import { UpgradePrompt } from "./UpgradePrompt";
 import { useRef, useState } from "react";
-import { api } from "./client";
+import { ApiError, api } from "./client";
 import { UploadCloud } from "lucide-react";
 export function AssetUploader({
   projectId,
@@ -12,12 +13,14 @@ export function AssetUploader({
   onPublish: (id: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [upgrade, promptUpgrade] = useState(false);
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   async function send(file?: File) {
     if (!file || busy) return;
     wait(true);
     fail("");
+    promptUpgrade(false);
     try {
       const data = new FormData();
       data.set("file", file);
@@ -28,6 +31,7 @@ export function AssetUploader({
       );
       onPublish(result.id);
     } catch (e) {
+      promptUpgrade(e instanceof ApiError && e.upgrade);
       fail(e instanceof Error ? e.message : "Upload failed. Try again.");
     } finally {
       wait(false);
@@ -60,7 +64,12 @@ export function AssetUploader({
             ? "Upload next version"
             : "Drop or select a new asset"}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}
+          {upgrade && <UpgradePrompt />}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { UpgradePrompt } from "./UpgradePrompt";
 import {
   useState,
   useEffect,
@@ -10,6 +11,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly upgrade = false,
   ) {
     super(message);
   }
@@ -31,6 +33,7 @@ export async function api<T = unknown>(
     throw new ApiError(
       data?.error?.message ?? "Request failed. Please try again.",
       res.status,
+      ["PLAN_LIMIT", "BILLING_LOCKED"].includes(data?.error?.code),
     );
   return data;
 }
@@ -68,6 +71,7 @@ export function Action({
   submit: (data: Record<string, string>) => Promise<unknown>;
   label: string;
 }) {
+  const [upgrade, promptUpgrade] = useState(false);
   const [error, fail] = useState(""),
     [busy, wait] = useState(false);
   return (
@@ -86,6 +90,7 @@ export function Action({
           await submit(values);
           form.reset();
         } catch (err) {
+          promptUpgrade(err instanceof ApiError && err.upgrade);
           fail(err instanceof Error ? err.message : "Try again.");
         } finally {
           wait(false);
@@ -93,7 +98,12 @@ export function Action({
       }}
     >
       {children}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}
+          {upgrade && <UpgradePrompt />}
+        </p>
+      )}
       <button className="btn" disabled={busy}>
         {busy ? "Working…" : label}
       </button>

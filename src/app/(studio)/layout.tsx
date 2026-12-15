@@ -1,7 +1,8 @@
 "use client";
+import { Loading } from "@/components/ui/Loading";
 import { api, useData, Action } from "@/components/studio/client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { ErrorBoundary } from "@/components/ui";
 type Membership = { id: string; name: string; role: string };
 export default function StudioLayout({
@@ -9,11 +10,12 @@ export default function StudioLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const path = usePathname();
-  const { data, error } = useData<{
+  const path = usePathname(),
+    router = useRouter();
+  const { data, error, reload } = useData<{
     workspace: Membership | null;
     memberships: Membership[];
-  }>("auth/me");
+  }>(path === "/onboarding" ? "auth/me?setup=1" : "auth/me");
   return (
     <div className="portal">
       <header className="bar">
@@ -24,12 +26,19 @@ export default function StudioLayout({
           <>
             <Link href="/dashboard">Projects</Link>
             <Link href="/settings/team">Team</Link>
+            {data.workspace.role !== "member" && (
+              <Link href="/settings/billing">Billing</Link>
+            )}
             <select
               aria-label="Workspace"
               value={data.workspace.id}
               onChange={async (e) => {
                 await api("workspace/switch", { workspaceId: e.target.value });
-                location.assign("/dashboard");
+                if (path === "/dashboard") location.reload();
+                else {
+                  await reload();
+                  router.replace("/dashboard");
+                }
               }}
             >
               {data.memberships.map((m) => (
@@ -45,7 +54,7 @@ export default function StudioLayout({
             label="Sign out"
             submit={async () => {
               await api("auth/logout", {});
-              location.assign("/login");
+              router.replace("/login");
             }}
           />
         )}
@@ -57,7 +66,7 @@ export default function StudioLayout({
               {error} <Link href="/login">Sign in</Link>
             </p>
           ) : !data ? (
-            "Loading studio…"
+            <Loading label="Loading studio" />
           ) : !data.workspace && path !== "/onboarding" ? (
             <Link href="/onboarding">Finish studio setup</Link>
           ) : (

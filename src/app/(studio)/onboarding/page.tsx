@@ -1,7 +1,9 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { Action, api } from "@/components/studio/client";
 import { useState } from "react";
 export default function Page() {
+  const router = useRouter();
   const [studio, setStudio] = useState<Record<string, string>>();
   return (
     <section className="sheet max-w-xl mx-auto">
@@ -17,15 +19,10 @@ export default function Page() {
             Studio name
             <input name="studioName" minLength={2} maxLength={100} required />
           </label>
-          <label>
-            Watermark label
-            <input
-              name="defaultWatermarkText"
-              minLength={2}
-              maxLength={60}
-              placeholder="Defaults to your studio name"
-            />
-          </label>
+          <p>
+            Your studio name appears on trial previews. Studio plans support
+            custom watermark text.
+          </p>
         </Action>
       ) : (
         <>
@@ -37,7 +34,7 @@ export default function Page() {
               if (!!v.initialProjectTitle !== !!v.clientName)
                 throw Error("Enter both a title and client name.");
               await api("onboarding", { ...studio, ...v });
-              location.assign("/dashboard");
+              router.replace("/dashboard");
             }}
           >
             <label>

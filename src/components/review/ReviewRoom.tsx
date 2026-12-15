@@ -1,4 +1,8 @@
 "use client";
+import { Loading } from "@/components/ui/Loading";
+import { RevisionTrackerBar } from "./RevisionTrackerBar";
+import { ApproveUnlockDialog } from "./ApproveUnlockDialog";
+import { ProjectSecurityControls } from "../studio/ProjectSecurityControls";
 import { useRef, useState } from "react";
 import { Action, api, useData } from "../studio/client";
 import { VersionComparison } from "../studio/VersionComparison";
@@ -15,10 +19,17 @@ type Proof = {
     status: string;
     revisionsUsed: number;
     revisionLimit: number;
+    downloadsLocked: boolean;
+    downloadOverride?: boolean;
   };
   assets: Asset[];
   annotations: Note[];
   links?: ReviewLink[];
+  rounds?: {
+    roundNumber: number;
+    submittedByName: string;
+    summaryNote: string | null;
+  }[];
 };
 type Props =
   { projectId: string; token?: never } | { token: string; projectId?: never };
@@ -46,7 +57,7 @@ export function ReviewRoom({ projectId, token }: Props) {
         <button onClick={() => void reload()}>Try again</button>
       </section>
     );
-  if (!data) return <p role="status">Loading proofs…</p>;
+  if (!data) return <Loading label="Loading proofs" />;
   const { project, assets, annotations } = data;
   const asset =
     assets.find((a) => a.versions.some((v) => v.id === id)) ?? assets[0];
@@ -94,26 +105,58 @@ export function ReviewRoom({ projectId, token }: Props) {
     <>
       <div className="bar">
         <h1>{project.title}</h1>
-        <div>
-          {project.status.replaceAll("_", " ")}
-          <p>
-            {project.revisionsUsed} of {project.revisionLimit} revisions used
-          </p>
-        </div>
+        <div>{project.status.replaceAll("_", " ")}</div>
       </div>
+      <RevisionTrackerBar
+        path={path}
+        project={project}
+        studio={!!projectId}
+        reload={reload}
+        name={name}
+      />
+      {token && asset && (
+        <ApproveUnlockDialog
+          key={assets.map((a) => a.versions.at(-1)?.id).join()}
+          project={project}
+          assets={assets}
+          token={token}
+          name={name}
+          reload={reload}
+        />
+      )}
       {offline && <p role="status">Reconnecting to live feedback…</p>}
       {projectId && (
         <>
-          <div className="bar">
-            <AssetUploader projectId={projectId} onPublish={published} />
-            {asset && (
-              <AssetUploader
-                projectId={projectId}
-                assetId={asset.id}
-                onPublish={published}
-              />
-            )}
-          </div>
+          {!!data.rounds?.length && (
+            <details className="sheet">
+              <summary>Revision history ({data.rounds.length})</summary>
+              {data.rounds.map((r) => (
+                <div className="row" key={r.roundNumber}>
+                  <strong>
+                    Round {r.roundNumber} ? {r.submittedByName}
+                  </strong>
+                  <p>{r.summaryNote}</p>
+                </div>
+              ))}
+            </details>
+          )}
+          <ProjectSecurityControls
+            path={path}
+            locked={project.downloadsLocked}
+            reload={reload}
+          />
+          {project.status !== "approved" && project.status !== "archived" && (
+            <div className="bar">
+              <AssetUploader projectId={projectId} onPublish={published} />
+              {asset && (
+                <AssetUploader
+                  projectId={projectId}
+                  assetId={asset.id}
+                  onPublish={published}
+                />
+              )}
+            </div>
+          )}
           {asset && (
             <LinkManager path={path} links={data.links ?? []} reload={reload} />
           )}
@@ -151,7 +194,7 @@ export function ReviewRoom({ projectId, token }: Props) {
               <div id="proof">
                 {asset.mediaType === "image" ? (
                   <>
-                    <MediaPinCanvas {...media} />
+                    <MediaPinCanvas key={version.id} {...media} />
                     <p className="mt-3">
                       Tap the image to leave a numbered comment.
                     </p>

@@ -10,6 +10,7 @@ export function stripeBilling(
   const stripe = new Stripe(key);
   return {
     async checkout({ workspaceId, plan, interval, customerId }) {
+      if (!prices[plan][interval]) throw new Error("Missing Stripe price");
       const metadata = {
         workspaceId,
         planTier: plan,

@@ -1,5 +1,5 @@
-import { test, beforeAll, expect } from "vitest";
 import { setup, studio, ctx, request } from "./fixture";
+import { test, beforeAll, expect } from "vitest";
 import { POST } from "@/app/api/projects/[projectId]/assets/route";
 import { GET as download } from "@/app/api/assets/[versionId]/download/route";
 import { GET as preview } from "@/app/api/assets/[versionId]/preview/route";

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useImperativeHandle, type Ref } from "react";
+import { useState, useRef, useImperativeHandle, type Ref } from "react";
 import type { CanvasProps } from "./MediaPinCanvas";
 export type Player = { seek: (ms: number) => void };
 export function VideoReviewPlayer({
@@ -10,6 +10,7 @@ export function VideoReviewPlayer({
   place,
   ref,
 }: CanvasProps & { ref: Ref<Player> }) {
+  const [state, set] = useState("loading");
   const video = useRef<HTMLVideoElement>(null);
   useImperativeHandle(
     ref,
@@ -26,7 +27,13 @@ export function VideoReviewPlayer({
   );
   return (
     <>
+      {state === "failed" && (
+        <p role="alert">Video unavailable. Refresh the page to retry.</p>
+      )}
       <video
+        preload="metadata"
+        onLoadedMetadata={() => set("ready")}
+        onError={() => set("failed")}
         ref={video}
         controls
         playsInline
@@ -35,6 +42,7 @@ export function VideoReviewPlayer({
       />
       <div className="flex flex-wrap items-center gap-3 my-3">
         <button
+          disabled={state !== "ready"}
           className="btn"
           onClick={() => {
             const v = video.current!;

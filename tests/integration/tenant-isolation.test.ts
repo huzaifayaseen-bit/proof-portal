@@ -1,3 +1,11 @@
+import {
+  flushMail,
+  useStudioPlan,
+  setup,
+  studio,
+  ctx,
+  request,
+} from "./fixture";
 import { GET as list } from "@/app/api/projects/route";
 import { POST as invite } from "@/app/api/workspace/invites/route";
 import { POST as accept } from "@/app/api/invites/accept/route";
@@ -5,7 +13,6 @@ import { POST as forgot } from "@/app/api/auth/forgot-password/route";
 import { POST as reset } from "@/app/api/auth/reset-password/route";
 import { readFile, readdir } from "node:fs/promises";
 import { beforeAll, test, expect } from "vitest";
-import { setup, studio, ctx, request } from "./fixture";
 import { GET, PATCH } from "@/app/api/projects/[projectId]/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { database } from "@/db/runtime";
@@ -39,6 +46,7 @@ async function emailToken(to: string) {
 }
 test("an invite is restricted to its recipient and can only be used once", async () => {
   const first = await studio("Paper");
+  await useStudioPlan(first.workspaceId);
   const name = "Guest" + crypto.randomUUID().slice(0, 6);
   const guest = await studio(name);
   const email = name.toLowerCase() + "@example.org";
@@ -47,6 +55,7 @@ test("an invite is restricted to its recipient and can only be used once", async
     ctx(),
   );
   expect(res.status).toBe(201);
+  await flushMail();
   const token = await emailToken(email);
   expect((await accept(request(first.cookie, { token }), ctx())).status).toBe(
     403,

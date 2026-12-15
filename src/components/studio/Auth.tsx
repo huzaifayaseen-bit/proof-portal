@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { Action, api } from "./client";
 import { useState } from "react";
 import Link from "next/link";
@@ -20,6 +21,7 @@ export function Auth({
   plan?: string;
   interval?: string;
 }) {
+  const router = useRouter();
   const [sent, setSent] = useState(false);
   const join =
     token && mode !== "reset-password"
@@ -50,7 +52,7 @@ export function Auth({
             submit={async (values) => {
               if (mode === "invite") {
                 await api("invites/accept", { token });
-                location.assign("/dashboard");
+                router.replace("/dashboard");
                 return;
               }
               const response = await api<{ workspace?: unknown }>(
@@ -67,7 +69,7 @@ export function Auth({
                 setSent(true);
                 return;
               }
-              location.assign(
+              router.replace(
                 mode === "reset-password"
                   ? "/login"
                   : token

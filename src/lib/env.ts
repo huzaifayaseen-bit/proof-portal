@@ -17,6 +17,10 @@ const config = z
     EMAIL_FROM: z.email().optional(),
     BILLING_PROVIDER: z.enum(["simulator", "stripe"]).default("simulator"),
     STRIPE_SECRET_KEY: required.optional(),
+    STRIPE_PRICE_SOLO_MONTHLY: required.optional(),
+    STRIPE_PRICE_SOLO_ANNUAL: required.optional(),
+    STRIPE_PRICE_STUDIO_MONTHLY: required.optional(),
+    STRIPE_PRICE_STUDIO_ANNUAL: required.optional(),
     STRIPE_WEBHOOK_SECRET: required.optional(),
     NODE_ENV: z
       .enum(["development", "test", "production"])

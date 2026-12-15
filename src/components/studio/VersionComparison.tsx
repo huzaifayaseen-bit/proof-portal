@@ -74,6 +74,7 @@ export function VersionComparison({
       ) : (
         <div key={other.id} className="grid grid-cols-2 items-center bg-ink">
           <video
+            preload="metadata"
             ref={left}
             src={url(other)}
             muted
@@ -81,6 +82,7 @@ export function VersionComparison({
             aria-label={"Version " + other.versionNumber}
           />
           <video
+            preload="metadata"
             controls
             playsInline
             src={url(current)}

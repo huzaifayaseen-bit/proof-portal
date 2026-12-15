@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Image from "next/image";
 export type Point = {
   xPercent?: number;
@@ -33,17 +34,28 @@ export function MediaPinCanvas({
   place,
   draft,
 }: CanvasProps) {
+  const [state, set] = useState("loading");
   return (
     <div className="relative">
+      {state === "failed" && (
+        <p role="alert">Preview unavailable. Refresh the page to retry.</p>
+      )}
       <Image
+        loading="eager"
+        onLoad={() => set("ready")}
+        onError={() => set("failed")}
         alt="Watermarked proof"
         src={url}
         unoptimized
         width={1920}
         height={1080}
-        className="w-full h-auto rounded-lg"
+        className={
+          "w-full h-auto rounded-lg " +
+          (state === "loading" ? "bg-line motion-safe:animate-pulse" : "")
+        }
       />
       <button
+        disabled={state !== "ready"}
         aria-label="Place pin"
         className="absolute inset-0 cursor-crosshair!"
         onClick={(e) => {

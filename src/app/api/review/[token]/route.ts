@@ -17,6 +17,7 @@ export const GET = route(async (req, p) => {
       status,
       revisionsUsed,
       revisionLimit,
+      downloadOverride: downloadsLocked || s.downloadsLocked,
       downloadsLocked:
         downloadsLocked || s.downloadsLocked || status !== "approved",
     },

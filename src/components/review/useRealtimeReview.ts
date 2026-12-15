@@ -25,6 +25,9 @@ export function useRealtimeReview(
       "annotation.updated",
       "annotation.replied",
       "version.published",
+      "revision.requested",
+      "project.updated",
+      "project.approved",
       "link.revoked",
     ])
       source.addEventListener(type, refresh);

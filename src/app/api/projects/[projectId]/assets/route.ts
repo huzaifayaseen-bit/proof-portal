@@ -1,3 +1,4 @@
+import { notifyProject } from "@/domain/notifications/notification-service";
 import { bus } from "@/adapters/realtime";
 import { route, id, json } from "@/lib/route";
 import { studioSession } from "@/domain/auth/session";
@@ -23,6 +24,10 @@ export const POST = route(async (req, p) => {
       type: "version.published",
       data: { projectId, assetId: result.assetId, version: result },
     },
+  );
+  notifyProject(
+    { workspaceId, projectId },
+    { type: "version_published", version: result.versionNumber },
   );
   return json(result, 201);
 });
