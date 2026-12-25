@@ -8,6 +8,7 @@ const config = [
       "node_modules/**",
       ".next/**",
       ".data/**",
+      ".agents/skills/**",
       "coverage/**",
       "dist/**",
       "build/**",

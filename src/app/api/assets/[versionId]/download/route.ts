@@ -2,8 +2,11 @@ import { route, id, json } from "@/lib/route";
 import { verifyClientReviewToken } from "@/domain/proofing/review-token";
 import { canDownloadMaster } from "@/domain/proofing/approval-service";
 import { studioSession } from "@/domain/auth/session";
-import { versionFor, storage } from "@/repositories/asset-repo";
-import { key } from "@/adapters/storage";
+import { masterFor, versionFor } from "@/repositories/asset-repo";
+import { storage } from "@/adapters/storage/provider";
+import { MissingObject } from "@/adapters/storage";
+import { putVerified } from "@/adapters/storage/supabase";
+import { createHash } from "node:crypto";
 import { signToken, verifyToken } from "@/domain/auth/crypto";
 import { parseEnv } from "@/lib/env";
 import { AppError } from "@/domain/errors";
@@ -24,7 +27,8 @@ export const GET = route(async (req, p) => {
     (grant?.kind !== "download" || grant.versionId !== versionId)
   )
     locked();
-  const client = token !== null ? await verifyClientReviewToken(token) : null;
+  const client =
+    token !== null ? await verifyClientReviewToken(token, { req }) : null;
   const access = grant?.kind === "download" ? grant : client;
   const workspaceId =
     access?.workspaceId ?? (await studioSession(req)).workspaceId;
@@ -49,19 +53,63 @@ export const GET = route(async (req, p) => {
       url: "/api/assets/" + versionId + "/download?ticket=" + signed,
     });
   }
-  const loc = { ...scope, area: "masters" as const, file: v.id };
-  if (key(loc) !== v.originalStorageKey) locked();
-  const bytes = await storage().read(loc);
+  const loc = masterFor(v);
+  const store = storage(loc);
+  const disposition =
+    "attachment; filename*=UTF-8''" +
+    encodeURIComponent(v.originalFileName).replace(
+      /['()*]/g,
+      (c) => "%" + c.charCodeAt(0).toString(16),
+    );
   log("master.download", { projectId: v.projectId, versionId });
+  if (store.open && loc.backend === "supabase") {
+    const final = { ...loc, area: "deliverables" as const };
+    const object = await store.open(final).catch(async (error) => {
+      if (!(error instanceof MissingObject)) throw error;
+      const bytes = await store.read(loc);
+      if (BigInt(bytes.length) !== v.originalSizeBytes ||
+        (v.originalSha256 && createHash("sha256").update(bytes).digest("hex") !== v.originalSha256))
+        throw new Error("Original checksum or size mismatch");
+      await putVerified(store, final, bytes, v.originalMimeType);
+      return store.open!(final);
+    });
+    if (!(await canDownloadMaster(scope, v.id, access?.linkId))) {
+      await object.body?.cancel();
+      locked();
+    }
+    const length = object.headers.get("content-length");
+    return new Response(object.body, {
+      headers: {
+        "Content-Type": v.originalMimeType,
+        "Content-Disposition": disposition,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        ...(length ? { "Content-Length": length } : {}),
+      },
+    });
+  }
+  if (store.presignGet) {
+    const signedUrl = await store.presignGet(loc, {
+      contentType: v.originalMimeType,
+      contentDisposition: disposition,
+      expiresInSeconds: 60,
+    });
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: signedUrl,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
+  const bytes = await store.read(loc);
   return new Response(new Uint8Array(bytes), {
     headers: {
       "Content-Type": v.originalMimeType,
-      "Content-Disposition":
-        "attachment; filename*=UTF-8''" +
-        encodeURIComponent(v.originalFileName).replace(
-          /['()*]/g,
-          (c) => "%" + c.charCodeAt(0).toString(16),
-        ),
+      "Content-Disposition": disposition,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",

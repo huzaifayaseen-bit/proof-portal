@@ -13,6 +13,7 @@ export default async function setup(config: FullConfig) {
     ...process.env,
     APP_URL: base.origin,
     DATABASE_URL: "pglite://.data/e2e/" + randomUUID(),
+    DATABASE_MIGRATION_URL: "",
     TOKEN_SIGNING_SECRET: randomBytes(32).toString("hex"),
     BILLING_PROVIDER: "stripe",
     STRIPE_SECRET_KEY: "sk_test_offline",
@@ -20,6 +21,7 @@ export default async function setup(config: FullConfig) {
     STRIPE_PRICE_STUDIO_ANNUAL: "price_studio_annual",
     EMAIL_PROVIDER: "outbox",
     STORAGE_PROVIDER: "local",
+    REALTIME_PROVIDER: "memory",
     NEXT_TELEMETRY_DISABLED: "1",
   };
   const next = "node_modules/next/dist/bin/next";
@@ -29,7 +31,8 @@ export default async function setup(config: FullConfig) {
     ["--import", "tsx", "src/db/migrate.ts"],
     options,
   );
-  execFileSync(process.execPath, [next, "build", "--webpack"], options);
+  if (process.env.PP_REUSE_BUILD !== "1")
+    execFileSync(process.execPath, [next, "build", "--webpack"], options);
   const server = spawn(
     process.execPath,
     [next, "start", "-H", base.hostname, "-p", base.port],

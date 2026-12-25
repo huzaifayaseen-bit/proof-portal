@@ -115,6 +115,39 @@ test("signed sync, tenant-scoped quotas and recovery", async () => {
   expect((await read()).status).toBe("active");
 });
 
+test("local checkout requires explicit simulator opt-in and activates Studio on confirmation", async () => {
+  const { cookie, workspaceId } = await studio("LocalBilling");
+  const read = async () => (await GET(request(cookie), ctx())).json();
+  const plan = { planTier: "studio", billingInterval: "monthly" };
+  const start = () => checkout(request(cookie, plan), ctx());
+  const confirm = () =>
+    simulate(request(cookie, { ...plan, action: "checkout" }), ctx());
+  vi.stubEnv("BILLING_PROVIDER", undefined);
+  try {
+    expect(await read()).toMatchObject({
+      simulator: false,
+      billingConfigured: false,
+    });
+    expect((await start()).status).toBe(403);
+    expect((await confirm()).status).toBe(403);
+  } finally {
+    vi.stubEnv("BILLING_PROVIDER", "simulator");
+  }
+  expect(await read()).toMatchObject({
+    simulator: true,
+    billingConfigured: true,
+  });
+  const { checkoutUrl } = await (await start()).json();
+  expect(Object.fromEntries(new URL(checkoutUrl).searchParams)).toEqual({
+    workspaceId,
+    plan: "studio",
+    interval: "monthly",
+    simulate: "checkout",
+  });
+  expect((await confirm()).status).toBe(200);
+  expect(await read()).toMatchObject({ ...plan, status: "active" });
+});
+
 test("Stripe SDK rejects a forged signature and simulator access", async () => {
   vi.stubEnv("BILLING_PROVIDER", "stripe");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");

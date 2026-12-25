@@ -1,5 +1,6 @@
 "use client";
 import { Action, api, useData } from "@/components/studio/client";
+import { Loading } from "@/components/ui/Loading";
 type Person = { id: string; email: string; name: string; role: string };
 function roleSelect(role: string) {
   return (
@@ -15,23 +16,34 @@ export default function Team() {
     invites: Person[];
     role: string;
   }>("workspace/members");
-  if (!data) return <p>{error || "Loading team…"}</p>;
+  if (error) return <p role="alert">{error}</p>;
+  if (!data) return <Loading label="Loading team" rows />;
   const manage = data.role !== "member";
   return (
     <>
       <h1>Studio team</h1>
+      <p>Manage workspace access and invitations.</p>
       <div className="studio-grid">
         <div className="sheet">
-          <h2>Members</h2>
+          <div className="bar">
+            <h2 className="m-0!">Members</h2>
+            <span className="pill">{data.members.length} active</span>
+          </div>
           {data.members.map((m) => (
             <div className="row" key={m.id}>
-              <div>
-                <strong>{m.name}</strong>
-                <p>{m.email}</p>
+              <div className="flex items-center gap-3">
+                <span className="initial" aria-hidden="true">
+                  {m.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <strong>{m.name}</strong>
+                  <p>{m.email}</p>
+                </div>
               </div>
               {data.role === "owner" && m.role !== "owner" ? (
                 <Action
                   label="Save role"
+                  variant="secondary"
                   submit={async (v) => {
                     await api("workspace/members/" + m.id, v, "PATCH");
                     await reload();
@@ -40,11 +52,12 @@ export default function Team() {
                   {roleSelect(m.role)}
                 </Action>
               ) : (
-                m.role
+                <span className="pill capitalize">{m.role}</span>
               )}
               {manage && m.role !== "owner" && (
                 <Action
                   label="Remove"
+                  variant="danger"
                   submit={async () => {
                     if (confirm("Remove " + m.name + "?")) {
                       await api(
@@ -61,7 +74,7 @@ export default function Team() {
           ))}
           {data.invites.length > 0 && <h2>Pending invitations</h2>}
           {data.invites.map((i) => (
-            <p key={i.id}>
+            <p className="row" key={i.id}>
               {i.email} · {i.role}
             </p>
           ))}
@@ -78,7 +91,13 @@ export default function Team() {
             >
               <label>
                 Email
-                <input type="email" name="email" required />
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                />
               </label>
               <label>Role{roleSelect("member")}</label>
             </Action>

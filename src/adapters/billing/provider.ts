@@ -16,11 +16,7 @@ export function priceIds(env: ReturnType<typeof parseEnv>) {
 }
 export function localBilling() {
   const env = parseEnv();
-  if (
-    env.BILLING_PROVIDER !== "simulator" ||
-    process.env.BILLING_PROVIDER !== "simulator" ||
-    env.NODE_ENV === "production"
-  )
+  if (env.BILLING_PROVIDER !== "simulator" || env.NODE_ENV === "production")
     throw new Forbidden();
   return simulator(
     env.STRIPE_WEBHOOK_SECRET ?? "billing:" + env.TOKEN_SIGNING_SECRET,

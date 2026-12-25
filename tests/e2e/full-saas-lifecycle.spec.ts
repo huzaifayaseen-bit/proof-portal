@@ -25,7 +25,9 @@ test("owner upgrades, publishes two versions and releases approved originals", a
   await click(page, "Continue");
   await page.getByLabel("Project title").fill("Spring proofs");
   await page.getByLabel("Client name").fill("Ari");
+  await page.locator('input[name="paymentRequired"]').uncheck();
   await click(page, "Open dashboard");
+  if (isMobile) await click(page, "Open navigation");
   await page.getByRole("link", { name: "Billing" }).click();
   await expect(page.getByText("Trial · trialing")).toBeVisible();
   const { workspaceId } = await (
@@ -56,6 +58,7 @@ test("owner upgrades, publishes two versions and releases approved originals", a
     customer,
     subscription,
   });
+  if (isMobile) await click(page, "Open navigation");
   await page.getByRole("link", { name: "Team" }).click();
   const invite = async () => {
     await page.getByLabel("Email").fill("guest@example.org");
@@ -65,6 +68,7 @@ test("owner upgrades, publishes two versions and releases approved originals", a
   await expect(page.locator("main").getByRole("alert")).toContainText(
     "All team seats",
   );
+  if (isMobile) await click(page, "Open navigation");
   await page.getByRole("link", { name: "Billing", exact: true }).click();
   await click(page, "Annual");
   await expect(page.getByText("$468", { exact: true })).toBeVisible();
@@ -92,9 +96,11 @@ test("owner upgrades, publishes two versions and releases approved originals", a
     "Payment failed",
   );
   await webhook("invoice.paid", { customer, subscription });
+  if (isMobile) await click(page, "Open navigation");
   await page.getByRole("link", { name: "Team" }).click();
   await invite();
   await expect(page.getByText("Pending invitations")).toBeVisible();
+  if (isMobile) await click(page, "Open navigation");
   await page.getByRole("link", { name: "Projects" }).click();
   await page.getByRole("link", { name: "Spring proofs" }).click();
   await expect(page.getByText("No proofs yet")).toBeVisible();
@@ -112,6 +118,7 @@ test("owner upgrades, publishes two versions and releases approved originals", a
       .toBuffer();
   const final = await image("steelblue");
   async function upload(buffer: Buffer, next = false, video = false) {
+    if (video) await click(page, "Add pages");
     const result = page.waitForResponse(
       (r) =>
         r.url().endsWith(path + "/assets") && r.request().method() === "POST",
@@ -153,9 +160,10 @@ test("owner upgrades, publishes two versions and releases approved originals", a
   );
   await upload(movie, false, true);
   await expect(page.locator("video")).toBeVisible();
-  await page.getByText(/Share with client/).click();
+  await click(page, "Share Review Link");
   await click(page, "Create review link");
   const link = await page.getByLabel(/Copy this link/).inputValue();
+  await click(page, "Close sharing");
   const client = await browser.newPage({
     viewport: page.viewportSize(),
     isMobile,
@@ -166,26 +174,29 @@ test("owner upgrades, publishes two versions and releases approved originals", a
     const comment = async (text: string) => {
       await client.locator("aside form").getByLabel("Your name").fill("Ari");
       await client.locator("aside textarea:visible").fill(text);
+      if (isMobile) await page.getByRole("button", { name: /^Feedback \(/ }).click();
       await click(client, "Post comment");
+      if (isMobile) await click(client, "Close feedback drawer");
       await expect(page.getByText(text, { exact: true })).toBeVisible({
         timeout: 3000,
       });
+      if (isMobile) await click(page, "Close feedback drawer");
     };
-    await page.getByLabel("Deliverable").selectOption({ label: "cover.png" });
+    await page.locator(".page-item").nth(0).click();
     if (isMobile) await button(client, "Place pin").tap();
     else await click(client, "Place pin");
     await comment("Lift the shadows");
     for (const p of [page, client])
-      await p.getByLabel("Deliverable").selectOption({ label: "reel.mp4" });
+      await p.locator(".page-item").nth(1).click();
     await client.locator("video").evaluate((v: HTMLVideoElement) => {
       v.currentTime = 0.4;
     });
-    await click(client, "Comment at current time");
+    await click(client, "Add comment");
     await comment("Hold this frame");
     for (const p of [page, client])
-      await p.getByLabel("Deliverable").selectOption({ label: "cover.png" });
+      await p.locator(".page-item").nth(0).click();
     async function requestChanges() {
-      await click(client, "Request Changes");
+      await click(client, "Request changes");
       await client.getByRole("dialog").getByLabel("Your name").fill("Ari");
       await click(client, "Confirm request");
     }
@@ -195,14 +206,19 @@ test("owner upgrades, publishes two versions and releases approved originals", a
     await click(page, "Compare versions");
     await expect(page.getByLabel("Reveal earlier version")).toBeVisible();
     await click(page, "Back to feedback");
+    await click(client, "Review latest set");
     await click(client, "v2");
     await requestChanges();
     await expect(client.getByText(/Revision limit reached/)).toBeVisible();
-    await expect(button(client, "Request Changes")).toHaveCount(0);
-    await click(client, "Approve & Unlock");
+    await expect(button(client, "Request changes")).toHaveCount(0);
+    await click(client, "Approve proofs");
     await client.getByRole("dialog").getByLabel("Your name").fill("Ari");
     await click(client, "Confirm approval");
+    await expect(
+      client.getByText("Ready to download", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Approved · Revisions closed")).toBeVisible();
+    await click(client, "Download originals");
     const download = client.waitForEvent("download");
     await client
       .locator(".row")
@@ -232,6 +248,7 @@ test("owner upgrades, publishes two versions and releases approved originals", a
         ),
       ).toBe(true);
     page.once("dialog", (d) => d.accept());
+    await click(page, "Share");
     await click(page, "Revoke");
     await expect(client.getByText("Review unavailable")).toBeVisible();
   } finally {

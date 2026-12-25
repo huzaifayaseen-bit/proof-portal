@@ -12,8 +12,7 @@ export default async function Page({
 }) {
   const { token } = await params;
   return (
-    <main className="portal">
-      <strong className="brand">Proof Portal</strong>
+    <main className="portal client">
       <ErrorBoundary>
         <ReviewRoom key={token} token={token} />
       </ErrorBoundary>

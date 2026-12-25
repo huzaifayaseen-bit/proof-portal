@@ -5,6 +5,8 @@ const config: NextConfig = {
     "ffmpeg-static",
     "sharp",
     "pg",
+    "@napi-rs/canvas",
+    "pdfjs-dist",
   ],
 };
 export default config;

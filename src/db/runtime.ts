@@ -3,8 +3,14 @@ import { parseEnv } from "@/lib/env";
 const state = globalThis as typeof globalThis & {
   portalDb?: ReturnType<typeof openDatabase>;
 };
+
+function openFromEnv() {
+  const { DATABASE_URL, DATABASE_POOL_MAX } = parseEnv();
+  return openDatabase(DATABASE_URL, DATABASE_POOL_MAX);
+}
+
 export async function database() {
-  const pending = (state.portalDb ??= openDatabase(parseEnv().DATABASE_URL));
+  const pending = (state.portalDb ??= openFromEnv());
   try {
     return (await pending).db;
   } catch (error) {

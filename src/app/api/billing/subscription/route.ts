@@ -9,6 +9,7 @@ export const GET = route(async (req) => {
   const { role, workspaceId } = await studioSession(req);
   requireWorkspaceRole(role, "editWorkspace");
   const s = await subscription(workspaceId);
+  const billingProvider = parseEnv().BILLING_PROVIDER;
   const {
     planTier,
     billingInterval,
@@ -29,7 +30,8 @@ export const GET = route(async (req) => {
     writable: writable(s),
     limits: plans[planTier],
     usage: await usage(await database(), workspaceId),
-    simulator: parseEnv().BILLING_PROVIDER === "simulator",
+    billingConfigured: billingProvider !== undefined,
+    simulator: billingProvider === "simulator",
     hasCustomer: !!s.providerCustomerId,
   });
 });

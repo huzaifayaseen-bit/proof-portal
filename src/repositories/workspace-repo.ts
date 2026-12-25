@@ -2,7 +2,10 @@ import { lockWrite, usage } from "./subscription-repo";
 import {
   assertCanInviteSeat,
   assertWatermark,
+  assertWhiteLabel,
 } from "@/domain/billing/entitlements";
+import { readLogo, storage } from "@/adapters/storage/provider";
+import sharp from "sharp";
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
@@ -36,7 +39,8 @@ export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
       .where(eq(authSessions.id, s.sessionId))
       .for("update");
     if (!locked || locked.activeWorkspaceId) throw new Conflict();
-    assertWatermark("trial", v.studioName, v.defaultWatermarkText);
+    const tier = v.planTier === "free" ? ("free" as const) : ("trial" as const);
+    assertWatermark(tier, v.studioName, v.defaultWatermarkText);
     const workspace = found(
       (
         await tx
@@ -55,12 +59,21 @@ export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
     await tx
       .insert(members)
       .values({ workspaceId, userId: s.user.id, role: "owner" });
-    await tx.insert(subscriptions).values({
-      workspaceId,
-      planTier: "trial",
-      status: "trialing",
-      currentPeriodEnd: new Date(Date.now() + 14 * 86400000),
-    });
+    await tx.insert(subscriptions).values(
+      tier === "free"
+        ? {
+            workspaceId,
+            planTier: "free",
+            status: "active",
+            currentPeriodEnd: null,
+          }
+        : {
+            workspaceId,
+            planTier: "trial",
+            status: "trialing",
+            currentPeriodEnd: new Date(Date.now() + 14 * 86400000),
+          },
+    );
     await tx
       .update(authSessions)
       .set({ activeWorkspaceId: workspaceId })
@@ -73,6 +86,8 @@ export async function onboard(s: Session, v: z.infer<typeof onboarding>) {
               .values({
                 workspaceId,
                 title: v.initialProjectTitle,
+                paymentRequired: v.paymentRequired ?? false,
+                paymentStatus: v.paymentRequired ? "pending" : "not_required",
                 clientName: v.clientName,
                 status: "draft",
                 createdByUserId: s.user.id,
@@ -132,6 +147,12 @@ export async function editWorkspace(s: Studio, v: z.infer<typeof profile>) {
       v.name ? undefined : v.defaultWatermarkText,
     );
     if (v.name) assertWatermark(tier, v.name, v.defaultWatermarkText);
+    if (
+      v.brandAccentColor !== undefined ||
+      v.hidePoweredByBadge !== undefined
+    ) {
+      assertWhiteLabel(tier);
+    }
     return found(
       (
         await tx
@@ -142,6 +163,103 @@ export async function editWorkspace(s: Studio, v: z.infer<typeof profile>) {
       )[0],
     );
   });
+}
+
+const brandLogoLoc = (workspaceId: string, logoId: string) => ({
+  area: "logos" as const,
+  workspaceId,
+  projectId: logoId,
+  file: "brand.png",
+});
+
+export async function saveWorkspaceLogo(s: Studio, file: File) {
+  requireWorkspaceRole(s.role, "editWorkspace");
+  let png: Buffer;
+  try {
+    if (!file.size || file.size > 2 * 1024 * 1024) throw Error();
+    const img = sharp(Buffer.from(await file.arrayBuffer()), {
+      limitInputPixels: 8000000,
+    });
+    const meta = await img.metadata();
+    if (!["png", "jpeg", "webp"].includes(meta.format ?? "")) throw Error();
+    png = await img
+      .resize(360, 120, { fit: "inside", withoutEnlargement: true })
+      .ensureAlpha()
+      .png()
+      .toBuffer();
+  } catch {
+    throw new AppError(
+      400,
+      "LOGO",
+      "Choose a valid PNG, JPEG, or WebP logo under 2 MB.",
+    );
+  }
+  const logoId = randomUUID();
+  await storage().put(brandLogoLoc(s.workspaceId, logoId), png, "image/png");
+  let oldLogoId: string | null = null;
+  try {
+    await (await database()).transaction(async (tx) => {
+      const tier = await lockWrite(tx, s.workspaceId);
+      assertWhiteLabel(tier);
+      const [current] = await tx
+        .select({ brandLogoId: workspaces.brandLogoId })
+        .from(workspaces)
+        .where(eq(workspaces.id, s.workspaceId));
+      oldLogoId = current?.brandLogoId ?? null;
+      await tx
+        .update(workspaces)
+        .set({ brandLogoId: logoId, updatedAt: new Date() })
+        .where(eq(workspaces.id, s.workspaceId));
+    });
+  } catch (err) {
+    await storage()
+      .delete(brandLogoLoc(s.workspaceId, logoId))
+      .catch(() => undefined);
+    throw err;
+  }
+  if (oldLogoId) {
+    await storage()
+      .delete(brandLogoLoc(s.workspaceId, oldLogoId))
+      .catch(() => undefined);
+  }
+  return { logoId };
+}
+
+export async function removeWorkspaceLogo(s: Studio) {
+  requireWorkspaceRole(s.role, "editWorkspace");
+  let oldLogoId: string | null = null;
+  await (await database()).transaction(async (tx) => {
+    await lockWrite(tx, s.workspaceId);
+    const [current] = await tx
+      .select({ brandLogoId: workspaces.brandLogoId })
+      .from(workspaces)
+      .where(eq(workspaces.id, s.workspaceId));
+    oldLogoId = current?.brandLogoId ?? null;
+    await tx
+      .update(workspaces)
+      .set({ brandLogoId: null, updatedAt: new Date() })
+      .where(eq(workspaces.id, s.workspaceId));
+  });
+  if (oldLogoId) {
+    await storage()
+      .delete(brandLogoLoc(s.workspaceId, oldLogoId))
+      .catch(() => undefined);
+  }
+}
+
+export async function readWorkspaceLogo(workspaceId: string, logoId: string) {
+  return readLogo(brandLogoLoc(workspaceId, logoId));
+}
+export async function listWorkspaceMembers(workspaceId: string) {
+  return (await database())
+    .select({
+      id: members.userId,
+      name: users.name,
+      role: members.role,
+    })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(eq(members.workspaceId, workspaceId));
 }
 export async function team(s: Studio) {
   const db = await database();

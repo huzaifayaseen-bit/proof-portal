@@ -1,5 +1,7 @@
 "use client";
+import { ComparisonSlider } from "@/components/ui/ComparisonSlider";
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import {
   Columns2,
@@ -18,6 +20,7 @@ import {
 import { Button } from "@/components/ui";
 
 export function InteractiveDemo() {
+  const reduce = useReducedMotion();
   const [version, setVersion] = useState<Version>("v2");
   const [compare, setCompare] = useState(false);
   const [split, setSplit] = useState(50);
@@ -38,10 +41,10 @@ export function InteractiveDemo() {
       <div className="toolbar">
         <strong className="flex gap-2 items-center">
           <Picture className="text-action" size={21} />
-          Amalfi campaign
+          Amalfi campaign <span className="pill pill-in_review">In review</span>
         </strong>
         <div className="flex gap-3 items-center">
-          <div className="switch">
+          <div className="switch mono">
             {(["v1", "v2"] as const).map((v) => (
               <button
                 key={v}
@@ -53,7 +56,7 @@ export function InteractiveDemo() {
             ))}
           </div>
           <Button
-            className="secondary"
+            className="btn-secondary"
             aria-pressed={compare}
             onClick={() => change(version, !compare)}
           >
@@ -73,6 +76,7 @@ export function InteractiveDemo() {
                 fill
                 unoptimized
                 loading="eager"
+                fetchPriority={v === "v2" ? "high" : "auto"}
                 aria-hidden={!compare && version !== v}
                 style={{
                   visibility: compare || version === v ? "visible" : "hidden",
@@ -84,15 +88,11 @@ export function InteractiveDemo() {
               />
             ))}
             {compare ? (
-              <>
-                <div className="divider" style={{ left: split + "%" }} />
-                <input
-                  aria-label="Compare versions"
-                  type="range"
-                  value={split}
-                  onChange={(e) => setSplit(Number(e.target.value))}
-                />
-              </>
+              <ComparisonSlider
+                label="Compare versions"
+                value={split}
+                onChange={setSplit}
+              />
             ) : (
               <>
                 <button
@@ -114,8 +114,11 @@ export function InteractiveDemo() {
                   }}
                 />
                 {visible.map((p, i) => (
-                  <button
-                    key={i}
+                  <motion.button
+                    key={version + i}
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: reduce ? 0 : 0.16 }}
                     className="pin"
                     aria-label={"View comment " + (i + 1)}
                     aria-pressed={!draft && selected === i}
@@ -129,7 +132,7 @@ export function InteractiveDemo() {
                     }}
                   >
                     {i + 1}
-                  </button>
+                  </motion.button>
                 ))}
                 {draft && (
                   <span
@@ -156,10 +159,13 @@ export function InteractiveDemo() {
         <aside>
           <strong className="flex gap-2 items-center">
             <MessagesSquare size={18} />
-            Comments ({visible.length}) · {version}
+            Feedback <span className="mono">{visible.length}</span>
           </strong>
           {draft ? (
-            <form
+            <motion.form
+              initial={{ opacity: 0.6 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: reduce ? 0 : 0.15 }}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!draft.body.trim()) return;
@@ -179,6 +185,7 @@ export function InteractiveDemo() {
               <label>
                 Your comment
                 <textarea
+                  name="comment"
                   autoFocus
                   required
                   maxLength={2000}
@@ -190,16 +197,20 @@ export function InteractiveDemo() {
                 <Button type="submit" disabled={!draft.body.trim()}>
                   Post comment
                 </Button>
-                <button type="button" onClick={() => setDraft(null)}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setDraft(null)}
+                >
                   Cancel
                 </button>
               </div>
-            </form>
+            </motion.form>
           ) : (
             <div className="notes">
               {visible.map((p, i) => (
                 <button
-                  key={i}
+                  key={version + i}
                   id={"note" + i}
                   aria-pressed={selected === i && !compare}
                   onClick={() => {
@@ -209,7 +220,8 @@ export function InteractiveDemo() {
                 >
                   <span>{i + 1}</span>
                   <div>
-                    <strong>{p.author}</strong>
+                    <strong>{p.author}</strong>{" "}
+                    <small className="mono">{version}</small>
                     <p>{p.body}</p>
                   </div>
                 </button>
@@ -217,7 +229,7 @@ export function InteractiveDemo() {
             </div>
           )}
           <div className="mt-auto pt-4 border-t border-line">
-            <strong aria-live="polite">
+            <strong className="mono text-xs" aria-live="polite">
               {used} of {revisions.limit} revisions used
             </strong>
             <div className="flex gap-1 mt-2 mb-4">
@@ -244,7 +256,8 @@ export function InteractiveDemo() {
       <div className="toolbar text-sm text-muted">
         <span>Interactive demo · Changes stay on this page</span>
         <button
-          className="flex items-center gap-2 py-2"
+          type="button"
+          className="btn-ghost flex items-center gap-2 py-2"
           onClick={() => {
             change("v2");
             setComments(pins);

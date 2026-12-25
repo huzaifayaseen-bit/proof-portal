@@ -53,6 +53,13 @@ const schema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     ...times,
+    kind: z.literal("review_unlock"),
+    linkId: z.uuid(),
+    projectId: z.uuid(),
+    passDigest: z.string().min(8).max(32),
+  }),
+  z.strictObject({
+    ...times,
     kind: z.literal("invite"),
     inviteId: z.uuid(),
     workspaceId: z.uuid(),

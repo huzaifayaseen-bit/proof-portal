@@ -6,9 +6,20 @@ import {
   assertCanCreateProject,
   assertWorkspaceWriteActive,
   assertWatermark,
+  assertWhiteLabel,
+  assertInternalNotes,
+  assertPassphraseLinks,
 } from "@/domain/billing/entitlements";
-test("inclusive storage, seat and project limits and branding", () => {
-  for (const tier of ["trial", "solo", "studio"] as const) {
+
+test("inclusive storage, seat and project limits and branding across free, trial, solo, studio", () => {
+  expect(plans.solo.monthly).toBe(19);
+  expect(plans.solo.annual).toBe(180);
+  expect(plans.studio.monthly).toBe(49);
+  expect(plans.studio.annual).toBe(468);
+  expect(plans.free.monthly).toBe(0);
+  expect(plans.free.annual).toBe(0);
+
+  for (const tier of ["free", "trial", "solo", "studio"] as const) {
     const p = plans[tier];
     assertWithinStorageQuota(tier, p.storageBytes - 1, 1);
     expect(() => assertWithinStorageQuota(tier, p.storageBytes, 1)).toThrow();
@@ -17,10 +28,28 @@ test("inclusive storage, seat and project limits and branding", () => {
       expect(() => assertCanCreateProject(tier, p.projects!)).toThrow();
     else assertCanCreateProject(tier, 1000);
   }
+
+  assertWatermark("free", "Design", "Design");
   assertWatermark("solo", "Design", "Design");
+  expect(() => assertWatermark("free", "Design", "Custom")).toThrow();
   expect(() => assertWatermark("trial", "Design", "Custom")).toThrow();
   assertWatermark("studio", "Design", "Custom");
+
+  expect(() => assertWhiteLabel("free")).toThrow();
+  expect(() => assertWhiteLabel("solo")).toThrow();
+  assertWhiteLabel("studio");
+
+  expect(() => assertInternalNotes("free")).toThrow();
+  expect(() => assertInternalNotes("solo")).toThrow();
+  assertInternalNotes("trial");
+  assertInternalNotes("studio");
+
+  expect(() => assertPassphraseLinks("free")).toThrow();
+  expect(() => assertPassphraseLinks("solo")).toThrow();
+  assertPassphraseLinks("trial");
+  assertPassphraseLinks("studio");
 });
+
 test("grace, trial and scheduled cancellation boundaries", () => {
   const base = {
     currentPeriodEnd: new Date(10),

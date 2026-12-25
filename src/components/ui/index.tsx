@@ -2,24 +2,43 @@
 import { Component, type ReactNode, type ComponentProps } from "react";
 import * as Modal from "@radix-ui/react-dialog";
 import * as Tab from "@radix-ui/react-tabs";
+const buttonVariants = {
+  primary: "btn",
+  secondary: "btn-secondary",
+  danger: "btn-danger",
+  ghost: "btn-ghost",
+} as const;
 export function Button({
   className = "",
   type = "button",
+  variant = "primary",
   ...props
-}: ComponentProps<"button">) {
-  return <button className={"btn " + className} type={type} {...props} />;
-}
-export function Card({ className = "", ...props }: ComponentProps<"div">) {
+}: ComponentProps<"button"> & {
+  variant?: keyof typeof buttonVariants;
+}) {
   return (
-    <div
-      className={"bg-white border border-line rounded-2xl p-6 " + className}
+    <button
+      className={buttonVariants[variant] + (className ? " " + className : "")}
+      type={type}
       {...props}
     />
   );
 }
-export function Badge({ children }: { children: ReactNode }) {
+export function Card({ className = "", ...props }: ComponentProps<"div">) {
+  return <div className={"ui-card " + className} {...props} />;
+}
+export function Badge({
+  children,
+  tone,
+  className = "",
+}: {
+  children: ReactNode;
+  tone?: "draft" | "in_review" | "changes_requested" | "revision_limit_reached" | "approved";
+  className?: string;
+}) {
+  const toneClass = tone && tone !== "draft" ? ` pill-${tone}` : "";
   return (
-    <span className="rounded-full bg-paper px-3 py-1 text-sm font-semibold">
+    <span className={`pill${toneClass}${className ? " " + className : ""}`}>
       {children}
     </span>
   );
@@ -37,12 +56,12 @@ export function Dialog({
     <Modal.Root>
       <Modal.Trigger className="btn">{label}</Modal.Trigger>
       <Modal.Portal>
-        <Modal.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Modal.Overlay className="fixed inset-0 z-40 bg-(--backdrop)" />
         <Modal.Content
           aria-describedby={undefined}
-          className="fixed z-50 left-1/2 top-1/2 -translate-1/2 w-[92%] max-w-md max-h-[90vh] overflow-auto bg-white rounded-xl p-6"
+          className="fixed z-50 left-1/2 top-1/2 -translate-1/2 w-[92%] max-w-lg max-h-[90dvh] overflow-auto ui-card shadow-(--pop)"
         >
-          <Modal.Title className="font-bold text-xl">{title}</Modal.Title>
+          <Modal.Title className="font-medium text-xl">{title}</Modal.Title>
           {children}
           <Modal.Close className="btn">Close</Modal.Close>
         </Modal.Content>
@@ -59,10 +78,10 @@ export function Tabs({
 }) {
   return (
     <Tab.Root defaultValue={items[0]?.label ?? ""}>
-      <Tab.List aria-label={label}>
+      <Tab.List aria-label={label} className="flex flex-wrap gap-2">
         {items.map((i) => (
           <Tab.Trigger
-            className="p-3 data-[state=active]:underline"
+            className="min-h-11 rounded-full px-4 text-sm font-medium hover:bg-surface data-[state=active]:bg-ink data-[state=active]:text-raised"
             key={i.label}
             value={i.label}
           >
@@ -88,10 +107,10 @@ export function Toast({
   return (
     <div
       role="status"
-      className="fixed bottom-4 right-4 z-50 bg-ink text-white p-4 rounded-lg"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 max-w-[calc(100%-2rem)] z-50 bg-ink text-raised px-4 py-2 shadow-(--pop) rounded-(--card-radius)"
     >
       {children}
-      <button className="p-2 underline" onClick={onDismiss}>
+      <button className="min-h-11 px-2 underline focus-visible:outline-signal" onClick={onDismiss}>
         Dismiss
       </button>
     </div>

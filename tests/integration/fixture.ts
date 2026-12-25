@@ -1,6 +1,6 @@
 import { subscriptions } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { database, disconnect } from "@/db/runtime";
 import { POST as register } from "@/app/api/auth/register/route";
@@ -24,9 +24,11 @@ export async function setup() {
   const db = await database();
   // PGlite accepts multi-statement scripts through exec.
   if (!(db.$client instanceof PGlite)) throw Error("Test requires PGlite");
-  await db.$client.exec(
-    await readFile("src/db/migrations/0001_initial.sql", "utf8"),
-  );
+  const dir = "src/db/migrations";
+  for (const name of (await readdir(dir)).sort()) {
+    if (!/^[\w-]+\.sql$/.test(name)) continue;
+    await db.$client.exec(await readFile(dir + "/" + name, "utf8"));
+  }
 }
 afterAll(async () => {
   await disconnect();

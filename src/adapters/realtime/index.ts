@@ -1,11 +1,27 @@
 import { EventEmitter } from "node:events";
-type Scope = { workspaceId: string; projectId: string };
+import { supabaseBus } from "./supabase";
+import type { Peer } from "@/domain/validation/live";
+export type Scope = { workspaceId: string; projectId: string };
 type Events = {
+  "studio.updated": { visibility: "internal" };
   "project.updated": Record<never, never>;
-  "annotation.created": { assetVersionId: string; annotation: object };
-  "annotation.replied": { annotationId: string; reply: object };
-  "annotation.updated": { annotationId: string; status: "open" | "resolved" };
+  "annotation.created": {
+    assetVersionId: string;
+    annotation: object;
+    visibility?: "public" | "internal";
+  };
+  "annotation.replied": {
+    annotationId: string;
+    reply: object;
+    visibility?: "public" | "internal";
+  };
+  "annotation.updated": {
+    annotationId: string;
+    status: "open" | "resolved";
+    visibility?: "public" | "internal";
+  };
   "version.published": { assetId: string; version: object };
+  "pages.reordered": { assetIds: string[] };
   "revision.requested": {
     status: string;
     revisionsUsed: number;
@@ -19,16 +35,18 @@ type Events = {
   };
   "link.revoked": { reviewLinkId: string };
 };
-type Message = {
-  [K in keyof Events]: { type: K; data: Events[K] & { projectId: string } };
-}[keyof Events];
+export type Message =
+  | {
+      [K in keyof Events]: { type: K; data: Events[K] & { projectId: string } };
+    }[keyof Events]
+  | { type: "live"; data: Peer & { projectId: string } };
 type Listener = (message: Message) => void;
 export interface RealtimeBus {
   publish(scope: Scope, message: Message): void;
   subscribe(scope: Scope, listener: Listener): () => void;
 }
 export function memoryBus(): RealtimeBus {
-  const emitter = new EventEmitter();
+  const emitter = new EventEmitter().setMaxListeners(0);
   const channel = (s: Scope) => JSON.stringify([s.workspaceId, s.projectId]);
   return {
     publish(s, m) {
@@ -45,4 +63,7 @@ export function memoryBus(): RealtimeBus {
   };
 }
 const state = globalThis as typeof globalThis & { portalBus?: RealtimeBus };
-export const bus = (state.portalBus ??= memoryBus());
+export const bus = (state.portalBus ??=
+  process.env.REALTIME_PROVIDER === "supabase"
+    ? supabaseBus(memoryBus())
+    : memoryBus());

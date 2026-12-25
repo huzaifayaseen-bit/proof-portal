@@ -10,7 +10,13 @@ export default async function Page({
     <Auth
       mode="register"
       token={typeof value === "string" ? value : ""}
-      plan={query.plan === "solo" || query.plan === "studio" ? query.plan : ""}
+      plan={
+        query.plan === "free" ||
+        query.plan === "solo" ||
+        query.plan === "studio"
+          ? query.plan
+          : ""
+      }
       interval={query.interval === "annual" ? "annual" : "monthly"}
     />
   );

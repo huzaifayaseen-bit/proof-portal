@@ -12,9 +12,11 @@ import { randomUUID } from "node:crypto";
 const secret = "ab".repeat(32);
 test("configuration and safe errors", async () => {
   expect(() => parseEnv({})).toThrow();
-  expect(parseEnv({ TOKEN_SIGNING_SECRET: secret }).DATABASE_URL).toBe(
-    "pglite://.data/pg",
-  );
+  expect(() => parseEnv({ TOKEN_SIGNING_SECRET: secret })).toThrow();
+  expect(parseEnv({
+    TOKEN_SIGNING_SECRET: secret,
+    DATABASE_URL: "postgresql://localhost:5432/postgres",
+  }).DATABASE_POOL_MAX).toBe(3);
   expect(
     logLine("failed", {
       nested: { password: "hidden", webhookSecret: "hidden", token: "hidden" },

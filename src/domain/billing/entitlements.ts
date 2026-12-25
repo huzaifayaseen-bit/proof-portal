@@ -4,11 +4,25 @@ import { AppError } from "@/domain/errors";
 // data-model.md §2. null means unlimited. Count originals across all versions.
 const GB = 1024 ** 3;
 export const plans = {
+  free: {
+    seats: 1,
+    projects: 2,
+    storageBytes: 2 * GB,
+    customWatermark: false,
+    whiteLabel: false,
+    internalNotes: false,
+    passphraseLinks: false,
+    monthly: 0,
+    annual: 0,
+  },
   trial: {
     seats: 1,
     projects: 2,
     storageBytes: 2 * GB,
     customWatermark: false,
+    whiteLabel: false,
+    internalNotes: true,
+    passphraseLinks: true,
     monthly: 0,
     annual: 0,
   },
@@ -17,6 +31,9 @@ export const plans = {
     projects: 5,
     storageBytes: 15 * GB,
     customWatermark: false,
+    whiteLabel: false,
+    internalNotes: false,
+    passphraseLinks: false,
     monthly: 19,
     annual: 180,
   },
@@ -25,6 +42,9 @@ export const plans = {
     projects: null,
     storageBytes: 150 * GB,
     customWatermark: true,
+    whiteLabel: true,
+    internalNotes: true,
+    passphraseLinks: true,
     monthly: 49,
     annual: 468,
   },
@@ -72,4 +92,16 @@ export function assertWithinStorageQuota(
 export function assertWatermark(tier: Tier, studio: string, text?: string) {
   if (text && !plans[tier].customWatermark && text !== studio.slice(0, 60))
     limit("Custom watermark text requires Studio.");
+}
+export function assertWhiteLabel(tier: Tier) {
+  if (!plans[tier].whiteLabel)
+    limit("White-label guest branding requires Studio.");
+}
+export function assertInternalNotes(tier: Tier) {
+  if (!plans[tier].internalNotes)
+    limit("Internal studio notes require Studio.");
+}
+export function assertPassphraseLinks(tier: Tier) {
+  if (!plans[tier].passphraseLinks)
+    limit("Passphrase-protected review links require Studio.");
 }

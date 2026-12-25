@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#392f68"/><stop offset=".55" stop-color="#e46978"/><stop offset="1" stop-color="#ffc573"/>
+    </linearGradient>
+    <pattern id="lit" width="50" height="35" patternUnits="userSpaceOnUse">
+      <path fill="#272854" d="M0 0h50v35H0z"/><path fill="#f79578" d="M6 5h21v10H6z"/><path fill="#874979" d="M33 5h8v10h-8z"/>
+    </pattern>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2" fill="#101024" opacity=".25"/></pattern>
+    <g id="city" fill="#161733">
+      <path d="M0 330h68V170h14v-42h7v42h58v262h62V306h63v-47h62v73h55v45h75V270h69v-92h31v-50h18V50h7v78h16v50h30v119h67v-82h96v123h55v-65h68v400H0Z"/>
+      <path fill="url(#lit)" d="M6 379h102v144h44v-72h112v-79h106v225h72V393h106v40h94V329h138v53h56v-80h64v374H6Z"/>
+      <path d="M0 490h75v57h58v-46h92v39h53v-49h42V390h68V222h6v168h60v134h26v-34h40v30h52v-44h52v66h95V410h94v47h87v218H0Z"/>
+    </g>
+  </defs>
+  <path fill="#fff6db" d="M0 0h900v1200H0z"/>
+  <svg x="24" y="24" width="852" height="642" viewBox="0 0 852 642">
+    <path fill="url(#sky)" d="M0 0h852v642H0Z"/>
+    <path fill="url(#dots)" d="M0 0h852v642H0Z"/>
+    <circle cx="594" cy="267" r="186" fill="#ffe19f"/>
+    <path d="M0 120l448 17L0 153ZM552 240l310-22v15ZM20 358l776-55L0 335Z" fill="#ff9684"/>
+    <use href="#city" y="80"/>
+    <path d="M0 483l493 135H0ZM852 344L467 642h385Z" fill="#101427"/>
+    <path d="M0 483l493 135M852 344L467 642" stroke="#72dfdf" stroke-width="9"/>
+    <g transform="translate(446 353) rotate(12)" fill="#11132b" stroke="#11132b" stroke-linecap="round">
+      <circle cx="84" cy="-54" r="26"/><path d="M79-39l-57 88m40-68L2-45l-46 24m106 6 56 19 34-48M28 43l86 12 28 72M28 43l-64 77-114-3" stroke-width="25" fill="none"/>
+      <path d="M87-39L-80-168l-195-20 144 70L-40-7Z" fill="#f54a50" stroke-width="6"/>
+    </g>
+    <rect x="29" y="31" width="280" height="63" fill="#fff1bd" stroke="#11132b" stroke-width="5"/>
+    <text x="47" y="74" font-family="monospace" font-size="33" font-weight="bold" fill="#11132b">23:48 • EAST</text>
+  </svg>
+  <path fill="#101427" d="M24 686h326v490H24z"/>
+  <path fill="#ff7661" d="M24 900l326-125v176L24 1080Z"/>
+  <path fill="#101427" d="M24 929l326-87-126 109Z"/>
+  <path fill="#ffeea7" d="M58 922l227-47-59 52Z"/>
+  <svg x="370" y="686" width="506" height="490" viewBox="0 0 506 490">
+    <path fill="#5bd2ce" d="M0 0h506v490H0z"/>
+    <path fill="url(#dots)" d="M0 0h506v490H0z"/>
+    <use href="#city" transform="translate(-200 144) scale(.86)"/>
+    <path d="M0 110L506 300M0 161l506 157M0 226l506 98M12 390l494-45" stroke="#fff8cb" stroke-width="7"/>
+    <path d="M35 37h287v113H207l31 64-99-64H35Z" fill="#fff8dc" stroke="#171631" stroke-width="6"/>
+    <text x="64" y="113" font-family="sans-serif" font-size="48" font-weight="900" font-style="italic" fill="#15142d">GO. NOW!</text>
+  </svg>
+</svg>

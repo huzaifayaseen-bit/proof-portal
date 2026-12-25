@@ -5,6 +5,7 @@ const headings = {
   version_published: "New proof available",
   project_approved: "Project approved",
   workspace_invite: "Studio invitation",
+  review_reminder: "Review reminder",
 } satisfies Record<EventType, string>;
 const escape = (text: string) =>
   text
@@ -18,7 +19,8 @@ export type Notice =
   | { type: "revision_requested"; counter: string; summary: string }
   | { type: "version_published"; version: number; counter: string }
   | { type: "project_approved"; versions: string; at: string; by: string }
-  | { type: "workspace_invite"; role: string; inviter: string };
+  | { type: "workspace_invite"; role: string; inviter: string }
+  | { type: "review_reminder"; studioName: string };
 function describe(n: Notice) {
   switch (n.type) {
     case "comment_added":
@@ -37,6 +39,8 @@ function describe(n: Notice) {
       return n.by + " approved " + n.versions + " on " + n.at + ".";
     case "workspace_invite":
       return n.inviter + " invited you to join as " + n.role + ".";
+    case "review_reminder":
+      return n.studioName + " is waiting for your feedback or approval.";
   }
 }
 export function template(

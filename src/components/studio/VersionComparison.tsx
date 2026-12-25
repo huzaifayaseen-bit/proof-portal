@@ -1,4 +1,5 @@
 "use client";
+import { ComparisonSlider } from "@/components/ui/ComparisonSlider";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import type { Asset, Version } from "./VersionTimeline";
@@ -16,18 +17,29 @@ export function VersionComparison({
     [split, move] = useState(50);
   const other = options.find((v) => v.id === choice) ?? options.at(-1)!;
   const left = useRef<HTMLVideoElement>(null);
+  const leader = useRef<HTMLVideoElement>(null);
   function sync(video: HTMLVideoElement, force = false) {
     const target = left.current;
-    if (!target) return;
+    if (!target?.readyState) return;
     if (force || Math.abs(target.currentTime - video.currentTime) > 0.12)
       target.currentTime = Math.min(
         video.currentTime,
         target.duration || Infinity,
       );
     target.playbackRate = video.playbackRate;
+    // A waiting event can interrupt the follower's pending play promise.
+    // Resume from the leader's real playback state, never pause it on that abort.
+    if (
+      video.paused ||
+      video.seeking ||
+      video.readyState < 3 ||
+      video.currentTime >= target.duration
+    )
+      target.pause();
+    else if (target.paused) void target.play().catch(() => undefined);
   }
   return (
-    <div>
+    <div className="comparison">
       <div className="bar">
         <label>
           Compare
@@ -39,7 +51,7 @@ export function VersionComparison({
             ))}
           </select>
         </label>
-        <strong>v{current.versionNumber}</strong>
+        <strong className="mono">v{current.versionNumber}</strong>
       </div>
       {asset.mediaType === "image" ? (
         <div className="relative">
@@ -49,7 +61,7 @@ export function VersionComparison({
             unoptimized
             width={1920}
             height={1080}
-            className="w-full h-auto"
+            className="w-full h-auto object-contain"
           />
           <Image
             src={url(other)}
@@ -59,16 +71,10 @@ export function VersionComparison({
             className="object-contain bg-ink"
             style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
           />
-          <div
-            className="absolute top-0 bottom-0 w-0.5 bg-white"
-            style={{ left: split + "%" }}
-          />
-          <input
-            aria-label="Reveal earlier version"
-            className="absolute w-full bottom-3 left-0"
-            type="range"
+          <ComparisonSlider
+            label="Reveal earlier version"
             value={split}
-            onChange={(e) => move(Number(e.target.value))}
+            onChange={move}
           />
         </div>
       ) : (
@@ -76,6 +82,9 @@ export function VersionComparison({
           <video
             preload="metadata"
             ref={left}
+            onLoadedMetadata={() => {
+              if (leader.current) sync(leader.current, true);
+            }}
             src={url(other)}
             muted
             playsInline
@@ -87,14 +96,11 @@ export function VersionComparison({
             playsInline
             src={url(current)}
             aria-label={"Version " + current.versionNumber}
-            onPlay={(e) => {
-              const video = e.currentTarget;
-              sync(video, true);
-              void left.current?.play().catch(() => video.pause());
-            }}
+            ref={leader}
+            onSeeking={() => left.current?.pause()}
             onPause={() => left.current?.pause()}
             onWaiting={() => left.current?.pause()}
-            onPlaying={() => void left.current?.play().catch(() => undefined)}
+            onPlaying={(e) => sync(e.currentTarget, true)}
             onSeeked={(e) => sync(e.currentTarget, true)}
             onTimeUpdate={(e) => sync(e.currentTarget)}
             onRateChange={(e) => sync(e.currentTarget)}

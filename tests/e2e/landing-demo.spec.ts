@@ -59,6 +59,22 @@ test("visitor reviews a proof and chooses a plan", async ({
   }
   expect(await overflow()).toBe(false);
   expect(calls).toEqual([]);
+  const menu = page.getByLabel("Product menu");
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("link", { name: "Video & Animation Review" }).click();
+  await expect(page).toHaveURL(/#video$/);
+  for (const [cut, action] of [
+    [1, /warm up the sky/],
+    [2, /See v2 at/],
+    [1, /warm up the sky/],
+  ] as const) {
+    await page.getByRole("button", { name: action }).click();
+    const player = page.getByLabel("Amalfi sample cut " + cut);
+    await expect
+      .poll(() => player.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeCloseTo(18, 2);
+  }
+  expect(await overflow()).toBe(false);
   await page.route("**/register?*", (route) =>
     route.fulfill({ body: "", contentType: "text/html" }),
   );

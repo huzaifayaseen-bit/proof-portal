@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .data/
+.pglite-recovery-test/
 .env*
 !.env.example
 *.tsbuildinfo
@@ -17,7 +18,18 @@ Thumbs.db
 .vscode/
 dist/
 build/
-specs/
+specs/*
+!specs/001-client-proofing-portal/
+specs/001-client-proofing-portal/*
+!specs/001-client-proofing-portal/spec.md
+!specs/001-client-proofing-portal/plan.md
+!specs/001-client-proofing-portal/data-model.md
+!specs/001-client-proofing-portal/tasks.md
+!specs/001-client-proofing-portal/phase-18-verification.md
+!specs/001-client-proofing-portal/contracts/
+!specs/001-client-proofing-portal/screenshots/
+specs/001-client-proofing-portal/screenshots/*
+!specs/001-client-proofing-portal/screenshots/phase-18/
 .specify/
 .agents/
 AGENTS.md

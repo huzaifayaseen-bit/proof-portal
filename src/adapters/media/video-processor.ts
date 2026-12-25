@@ -5,16 +5,16 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { watermark } from "./image-processor";
+import { overlay } from "./overlay";
+import { parseEnv } from "@/lib/env";
+import { AppError } from "@/domain/errors";
 import type { MediaProcessor } from "./index";
 export const videoPreview: MediaProcessor = async (input, mime, label) => {
-  const webm = mime === "video/webm";
   if (
-    webm
-      ? input.readUInt32BE(0) !== 0x1a45dfa3
-      : input.toString("ascii", 4, 8) !== "ftyp"
+    input.toString("ascii", 4, 8) !== "ftyp" ||
+    !/^(isom|iso[2-9]|mp4[12]|avc1|M4V )$/.test(input.toString("ascii", 8, 12))
   )
-    throw Error("format");
+    throw new AppError(400, "FORMAT", "Export an H.264 MP4 and try again.");
   const dir = await mkdtemp(join(tmpdir(), "portal-"));
   try {
     await writeFile(join(dir, "source"), input);
@@ -29,21 +29,55 @@ export const videoPreview: MediaProcessor = async (input, mime, label) => {
           "-protocol_whitelist",
           "file",
           "-f",
-          webm ? "matroska" : "mov",
+          "mov",
           "-i",
           "source",
           ...args,
         ],
         { cwd: dir, timeout: 180000, windowsHide: true },
       );
+    const limit = parseEnv().VIDEO_MAX_SECONDS;
+    // Inspect the first real video stream before decoding the whole movie.
+    const { stderr } = await run([
+      "-loglevel",
+      "info",
+      "-map",
+      "0:v:0",
+      "-frames:v",
+      "1",
+      "-c:v",
+      "copy",
+      "-f",
+      "null",
+      "-",
+    ]);
+    const stream = stderr.match(
+      /Stream #0:\d+[^\n]*?Video: (\w+)[^\n]*? (\d+)x(\d+)[, ]/,
+    );
+    const time = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/);
+    if (
+      !stream ||
+      stream[1] !== "h264" ||
+      Number(stream[2]) * Number(stream[3]) > 3840 * 2160 ||
+      !time
+    )
+      throw new AppError(
+        400,
+        "FORMAT",
+        "Use an H.264 MP4 up to 8.3 megapixels with a readable duration.",
+      );
+    if (Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3]) > limit)
+      throw new AppError(
+        400,
+        "DURATION",
+        "Trim the video to " + limit + " seconds or less.",
+      );
     const scale =
       "scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1";
     await run(["-frames:v", "1", "-vf", scale, "frame.png"]);
     const { width, height } = await sharp(join(dir, "frame.png")).metadata();
     if (!width || !height) throw Error("frame");
-    await sharp(watermark(width, height, label))
-      .png()
-      .toFile(join(dir, "mark.png"));
+    await writeFile(join(dir, "mark.png"), await overlay(width, height, label));
     await run([
       "-i",
       "mark.png",
@@ -53,6 +87,12 @@ export const videoPreview: MediaProcessor = async (input, mime, label) => {
       "[v]",
       "-map",
       "0:a:0?",
+      "-t",
+      String(limit + 1),
+      "-fpsmax",
+      "60",
+      "-g",
+      "48",
       "-map_metadata",
       "-1",
       "-c:v",
@@ -81,7 +121,16 @@ export const videoPreview: MediaProcessor = async (input, mime, label) => {
     const durationMs = Math.round(
       (1000 * ticks) / bytes.readUInt32BE(scaleOffset),
     );
-    if (!(durationMs > 0)) throw Error("duration");
+    if (
+      !Number.isSafeInteger(durationMs) ||
+      durationMs <= 0 ||
+      durationMs > limit * 1000
+    )
+      throw new AppError(
+        400,
+        "DURATION",
+        "Use a video up to " + limit + " seconds.",
+      );
     return { bytes, mime: "video/mp4", width, height, durationMs };
   } finally {
     await rm(dir, { recursive: true, force: true });

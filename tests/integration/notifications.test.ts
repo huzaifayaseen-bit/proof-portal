@@ -47,8 +47,15 @@ test("five event types, scoped audit, link content, escaping and outage isolatio
     request("", { submittedByName: "Alex", summaryNote: "More blue" }),
     room,
   );
-  await s.publish(s.version.assetId);
-  await approve(request("", { approvedByName: "Alex", confirm: true }), room);
+  const latest = await s.publish(s.version.assetId);
+  await approve(
+    request("", {
+      approvedByName: "Alex",
+      confirm: true,
+      versionIds: [latest.id],
+    }),
+    room,
+  );
   await invite(
     request(cookie, { email: "join@example.org", role: "member" }),
     ctx(),

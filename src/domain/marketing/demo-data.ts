@@ -1,5 +1,17 @@
 export const plans = [
   {
+    name: "Free",
+    monthly: 0,
+    annual: 0,
+    features: [
+      "1 seat",
+      "2 active projects",
+      "2 GB storage",
+      "Standard watermark & PDF proofing",
+      "Proofed with Proof Portal guest footer",
+    ],
+  },
+  {
     name: "Solo",
     monthly: 19,
     annual: 180,
@@ -8,6 +20,8 @@ export const plans = [
       "5 active projects",
       "15 GB storage",
       "Studio name watermark",
+      "Approval certificates, reminders & Pay-to-Unlock",
+      "Slack & Discord webhooks",
     ],
   },
   {
@@ -18,7 +32,9 @@ export const plans = [
       "5 seats",
       "Unlimited active projects",
       "150 GB storage",
-      "Custom watermark and opacity",
+      "Text and logo watermark presets",
+      "Internal studio notes & passphrase links",
+      "White-label guest branding",
     ],
   },
 ] as const;

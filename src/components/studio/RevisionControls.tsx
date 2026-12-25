@@ -1,5 +1,6 @@
 "use client";
 import { Action, api } from "./client";
+
 export function RevisionControls({
   path,
   limit,
@@ -12,6 +13,7 @@ export function RevisionControls({
   return (
     <Action
       label="Grant one extra round"
+      variant="secondary"
       submit={async () => {
         await api(path, { revisionLimit: limit + 1 }, "PATCH");
         await reload();

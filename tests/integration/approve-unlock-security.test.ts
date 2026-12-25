@@ -18,9 +18,20 @@ test("only confirmed current versions unlock, with live project and link guards"
       ctx({ projectId: s.projectId, linkId: s.linkId }),
     );
   const approve = (confirm = true) =>
-    POST(request("", { approvedByName: "Jo", confirm }), s.room);
+    POST(
+      request("", {
+        approvedByName: "Jo",
+        confirm,
+        versionIds: [v.id, another.id],
+      }),
+      s.room,
+    );
   expect((await get()).status).toBe(403);
   expect((await approve(false)).status).toBe(400);
+  expect(
+    (await POST(request("", { approvedByName: "Jo", confirm: true }), s.room))
+      .status,
+  ).toBe(400);
   expect(
     (
       await POST(

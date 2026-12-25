@@ -14,6 +14,7 @@ type Details = {
   cancelAtPeriodEnd: boolean;
   graceEndsAt: string | null;
   writable: boolean;
+  billingConfigured: boolean;
   simulator: boolean;
   hasCustomer: boolean;
   usage: {
@@ -24,7 +25,7 @@ type Details = {
   };
   limits: (typeof plans)[Tier];
 };
-const names = { trial: "Trial", solo: "Solo", studio: "Studio" };
+const names = { free: "Free", trial: "Trial", solo: "Solo", studio: "Studio" };
 function Meter({
   label,
   value,
@@ -40,7 +41,7 @@ function Meter({
     <div>
       <div className="flex justify-between gap-2 mb-2">
         <span>{label}</span>
-        <strong>
+        <strong className="mono">
           {Number(value.toFixed(2))} / {limit ?? "Unlimited"}
           {unit}
         </strong>
@@ -94,6 +95,16 @@ function Settings() {
   return (
     <>
       <h1>Billing &amp; usage</h1>
+      {!d.billingConfigured && (
+        <section className="sheet" role="status">
+          <h2>Test checkout is disabled</h2>
+          <p>
+            To enable local test checkout, set{" "}
+            <code>BILLING_PROVIDER=simulator</code> in
+            <code> .env.local</code> and restart the development server.
+          </p>
+        </section>
+      )}
       {(!d.writable || status === "past_due") && (
         <div className="sheet" role="alert">
           {!d.writable
@@ -119,7 +130,11 @@ function Settings() {
               label="Confirm test checkout"
               submit={() => simulate("checkout")}
             />
-            <button onClick={() => router.replace("/settings/billing")}>
+            <button
+              type="button"
+              className="btn-secondary mt-2"
+              onClick={() => router.replace("/settings/billing")}
+            >
               Cancel
             </button>
           </section>
@@ -127,7 +142,15 @@ function Settings() {
       <section className="sheet">
         <div className="bar">
           <div>
-            <h2>
+            <h2
+              className={
+                status === "past_due"
+                  ? "pill pill-changes_requested"
+                  : status === "active"
+                    ? "pill pill-approved"
+                    : "pill"
+              }
+            >
               {names[planTier]} · {status.replaceAll("_", " ")}
             </h2>
             <p>
@@ -143,11 +166,11 @@ function Settings() {
                   new Date(d.currentPeriodEnd).toLocaleDateString()}
             </p>
           </div>
-          {owner && d.hasCustomer && (
+          {owner && d.billingConfigured && d.hasCustomer && (
             <Action label="Manage subscription" submit={portal} />
           )}
         </div>
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="meters grid gap-6 md:grid-cols-3">
           <Meter label="Team seats" value={usage.seats} limit={limits.seats} />
           <Meter
             label="Active projects"
@@ -165,13 +188,13 @@ function Settings() {
           <small>Seats include {usage.pending} pending invitations.</small>
         )}
       </section>
-      <div className="bar">
+      <div className="bar mt-8! mb-1!">
         <h2>Choose a plan</h2>
         <div className="flex gap-3">
           {(["monthly", "annual"] as const).map((i) => (
             <button
               key={i}
-              className={cycle === i ? "btn" : "px-4"}
+              className={cycle === i ? "btn" : "btn-secondary"}
               aria-pressed={cycle === i}
               onClick={() => choose(i)}
             >
@@ -181,22 +204,24 @@ function Settings() {
         </div>
       </div>
       {!owner && <p>Only the workspace owner can change plans.</p>}
-      <div className="grid gap-4 md:grid-cols-2">
-        {(["solo", "studio"] as const).map((t) => {
+      <div className="grid gap-4 lg:grid-cols-3">
+        {(["free", "solo", "studio"] as const).map((t) => {
           const plan = plans[t],
             selected =
               t === planTier &&
-              cycle === d.billingInterval &&
+              (t === "free" || cycle === d.billingInterval) &&
               status !== "canceled";
           return (
             <article
               key={t}
-              className={"sheet " + (selected ? "ring-2 ring-action" : "")}
+              className="sheet billing-plan"
+              data-plan={t}
+              data-current={selected || undefined}
             >
               <h2>{names[t]}</h2>
-              <strong className="text-3xl">${plan[cycle]}</strong> /{" "}
-              {cycle === "annual" ? "year" : "month"}
-              {cycle === "annual" && (
+              <strong className="billing-price">${plan[cycle]}</strong> /{" "}
+              {t === "free" ? "forever" : cycle === "annual" ? "year" : "month"}
+              {t !== "free" && cycle === "annual" && (
                 <p>Save ${plan.monthly * 12 - plan.annual} a year</p>
               )}
               <p className="mt-4">
@@ -206,13 +231,17 @@ function Settings() {
               </p>
               <p>
                 {plan.customWatermark
-                  ? "Custom watermark text"
-                  : "Studio name watermark"}
+                  ? "Custom watermark presets · White-label · Internal notes & passphrases"
+                  : t === "solo"
+                    ? "Studio name watermark · Certificates, reminders, Pay-to-Unlock & webhooks"
+                    : "Studio name watermark · Proofed with Proof Portal guest footer"}
               </p>
               {selected ? (
                 <strong className="block mt-5">Current plan</strong>
               ) : (
-                owner && (
+                t !== "free" &&
+                owner &&
+                d.billingConfigured && (
                   <Action
                     label={
                       manage ? "Manage plan in portal" : "Choose " + names[t]

@@ -7,7 +7,7 @@ export const PATCH = route(async (req, p) =>
     await resolveNote(
       { ...(await studioSession(req)), projectId: id(p.projectId) },
       id(p.annotationId),
-      (await body(req, resolution)).status,
+      await body(req, resolution),
     ),
   ),
 );
